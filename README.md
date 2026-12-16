@@ -102,6 +102,7 @@ Unplug the A4, hold Power for about 10 seconds, then turn it on.
 
 - [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), MIT licence. This build keeps CrossPoint's licence and copyright notice.
 - Design inspired by AndyHazz's [Bookshelf plugin for KOReader](https://github.com/AndyHazz/bookshelf.koplugin). The shelves, spines and Now Reading card all come from AndyHazz, so go give the plugin a star.
+- This build is a separate C++ rewrite for CrossPoint and doesn't include any of the plugin's code or images (the plugin itself is AGPL-3.0).
 - EB Garamond font, SIL Open Font Licence.
 
 Only tested on the EEGO Reader A4. Use at your own risk.
