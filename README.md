@@ -13,8 +13,7 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 - **Reading calendar:** time read each day, days read and your streak, with a day view.
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, swipe for brightness and warmth, tap to bookmark (with a dog-ear), pinch to change text size, and warmer light in the evening.
 - **End-of-book menu:** next in series, mark as read, favourite, back home.
-- **Re-read tracking**, and it remembers your chapter when a fic gets new chapters.
-- **Transparent sleep screen:** put a PNG with a see-through background on your SD card and it sits over your page while the reader sleeps.
+- **Re-read tracking**, adds a tag whenever you re-read a book!
 - **Shelf Greys setting:** fast updates with no flashing by default, or true greys if you don't mind the refresh.
 
 ## Install
