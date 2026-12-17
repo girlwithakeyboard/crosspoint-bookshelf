@@ -6,10 +6,11 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 
 ## What's in it
 
-- **Bookshelf home:** your folders become shelves, with books shown as spines. Favourites and the book you're reading sit face-out with their covers.
+- **Bookshelf home:** your folders become shelves, with books shown as spines. Favourites and the book you're reading sit face-out with their covers. Opened a book by accident? It stays a spine unless you actually turn a page.
+- **Tap to preview:** tap a spine to show that book on the Now Reading card, then tap it again to open it. Tap the book you're reading to switch back.
 - **Now Reading card:** cover, description, progress and time left in the book.
 - **Recent and Collections tabs:** your latest books, and your folders as stacks. Open a collection to see a series in order, with its book numbers.
-- **Long-press a book** to open it, favourite it, mark it as finished or see its info.
+- **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened or see its info.
 - **Reading calendar:** time read each day, days read and your streak, with a day view.
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, swipe for brightness and warmth, tap to bookmark (with a dog-ear), pinch to change text size, and warmer light in the evening.
 - **End-of-book menu:** next in series, mark as read, favourite, back home.
@@ -91,7 +92,7 @@ In Chrome or Edge, go to espressif.github.io/esptool-js, click **Connect**, pick
 
 Unplug the A4, hold Power for about 10 seconds, then turn it on.
 
-**Updates:** copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed.
+**Updates:** copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
 
 **Going back:** flash your `eego-a4-backup.bin` at `0x0` the same way you installed.
 
