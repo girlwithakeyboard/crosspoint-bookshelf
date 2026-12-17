@@ -91,7 +91,7 @@ In Chrome or Edge, go to espressif.github.io/esptool-js, click **Connect**, pick
 
 Unplug the A4, hold Power for about 10 seconds, then turn it on.
 
-**Updates:** copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → General → SD Card Firmware Update**. No computer needed.
+**Updates:** copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed.
 
 **Going back:** flash your `eego-a4-backup.bin` at `0x0` the same way you installed.
 
