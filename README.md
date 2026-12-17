@@ -19,11 +19,26 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 
 ## Install
 
+### Already running CrossPoint?
+
+If your A4 already has CrossPoint on it and **Settings → System** has **SD Card Firmware Update**, you don't need a computer:
+
+1. Download `crosspoint-bookshelf-eego_a4.bin` from Releases.
+2. Copy it to the top level of your SD card, or upload it with **File Transfer**.
+3. Go to **Settings → System → SD Card Firmware Update** and pick the file.
+4. When it restarts, go to **Settings → Display → UI Theme** and choose **Bookshelf**.
+
+Your books and settings stay as they are. You can delete the `.bin` from the card afterwards.
+
+If you can't find **SD Card Firmware Update**, or it says the file is for a different device or is too large, use the full install below instead.
+
+### Full install (from the original firmware)
+
 This is a fan-made build and A4 support in CrossPoint is still new, so **back up your reader first**.
 
 You'll need Python 3 and a USB-C cable that carries data. Plug in the A4 and keep it awake while you run each step. Download both `.bin` files from Releases and put them in your Downloads folder.
 
-### Mac
+#### Mac
 
 Open Terminal and run these one at a time.
 
@@ -41,7 +56,7 @@ Open Terminal and run these one at a time.
    ~/esptool-env/bin/esptool --chip esp32s3 write-flash 0x0 ~/Downloads/crosspoint-bookshelf-eego_a4-FULL-first-install.bin
    ```
 
-### Windows
+#### Windows
 
 Install Python from python.org first if you don't have it. Then open **Command Prompt** and run these one at a time.
 
@@ -61,7 +76,7 @@ Install Python from python.org first if you don't have it. Then open **Command P
 
 If esptool can't find the reader, open Device Manager and check it shows up under **Ports (COM & LPT)**. If it doesn't, try another cable or USB port.
 
-### Linux
+#### Linux
 
 Open a terminal and run these one at a time.
 
@@ -84,7 +99,7 @@ Open a terminal and run these one at a time.
    ~/esptool-env/bin/esptool --chip esp32s3 write-flash 0x0 ~/Downloads/crosspoint-bookshelf-eego_a4-FULL-first-install.bin
    ```
 
-### No-install option (any computer)
+#### No-install option (any computer)
 
 In Chrome or Edge, go to espressif.github.io/esptool-js, click **Connect**, pick the reader, set the address to `0x0`, choose `crosspoint-bookshelf-eego_a4-FULL-first-install.bin` and click **Program**. This can't make a backup, so do the backup step above first if you can.
 
