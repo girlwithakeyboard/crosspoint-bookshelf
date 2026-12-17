@@ -12,7 +12,7 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 - **Recent and Collections tabs:** your latest books, and your folders as stacks. Open a collection to see a series in order, with its book numbers.
 - **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened or see its info.
 - **Reading calendar:** time read each day, days read and your streak, with a day view.
-- **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, swipe for brightness and warmth, tap to bookmark (with a dog-ear), pinch to change text size, and warmer light in the evening.
+- **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, tap the bottom-left corner to turn the light on or off, tap the top-right corner to bookmark (with a dog-ear), pinch to change text size, warmer light in the evening, and a 12-hour clock option without AM/PM (**Settings → System → Clock → Clock Format**).
 - **End-of-book menu:** next in series, mark as read, favourite, back home.
 - **Re-read tracking**, adds a tag whenever you re-read a book!
 - **Shelf Greys setting:** fast updates with no flashing by default, or true greys if you don't mind the refresh.
@@ -91,6 +91,8 @@ In Chrome or Edge, go to espressif.github.io/esptool-js, click **Connect**, pick
 ### After installing
 
 Unplug the A4, hold Power for about 10 seconds, then turn it on.
+
+**Turn on the bookshelf:** if your home screen doesn't look like a bookshelf yet, go to **Settings → Display → UI Theme** and choose **Bookshelf**. This can happen if your reader kept its old settings from the original firmware.
 
 **Updates:** copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
 
