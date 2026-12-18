@@ -28,9 +28,11 @@ From v1.3, the reader checks for a new CrossPoint Bookshelf release the first ti
 
 ## Install
 
-It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card. No Terminal needed.
+It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card.
 
 ### 1. Install CrossPoint
+
+This is a fan-made build and A4 support in CrossPoint is still new, so **back up your reader first**.
 
 Go to [crosspointreader.com](https://crosspointreader.com), click **Install CrossPoint**, choose the **EEGO Reader A4** and follow the steps. You'll need Chrome or Edge on a computer and a USB-C cable that carries data.
 
