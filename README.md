@@ -10,12 +10,21 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 - **Tap to preview:** tap a spine to show that book on the Now Reading card, then tap it again to open it. Tap the book you're reading to switch back.
 - **Now Reading card:** cover, description, progress and time left in the book.
 - **Recent and Collections tabs:** your latest books, and your folders as stacks. Open a collection to see a series in order, with its book numbers.
+- **Make the tabs yours:** hold any tab to edit it, like in AndyHazz's plugin. Rename it, choose what it shows (all books, recent, collections, favourites, reading, finished, unread or one folder), pick spines, covers or a list, change the sort (folder, series, title, author, last read or recently added), move it left or right, hide it, or add new tabs (up to five show at once).
+- **Rename shelves:** tap a shelf's name tag, or hold a collection, to give it a new name. Your folders on the SD card stay as they are. You can also add a folder as its own tab from there.
+- **Finished ticks:** finished books get a tick on their spine, and face-out books get a round tick badge that matches the favourite heart.
+- **Text settings in the reader:** tap the middle of the page, then **T**, to change font, font size, line spacing, alignment, margins and Bold Text without leaving the book. The page changes as you pick.
+- **Bold Text levels, Kindle style:** Off, then 1 to 5. Levels 1 and 2 darken the letter edges like contrast in KOReader, 3 and 4 switch to the bold font, and 5 is the heaviest. Also in **Settings → Reader**.
 - **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened or see its info.
 - **Reading calendar:** time read each day, days read and your streak, with a day view.
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, tap the bottom-left corner to turn the light on or off, tap the top-right corner to bookmark (with a dog-ear), pinch to change text size, warmer light in the evening, and a 12-hour clock option without AM/PM (**Settings → System → Clock → Clock Format**).
 - **End-of-book menu:** next in series, mark as read, favourite, back home.
 - **Re-read tracking**, adds a tag whenever you re-read a book!
 - **Shelf Greys setting:** fast updates with no flashing by default, or true greys if you don't mind the refresh.
+
+## Updates over Wi-Fi
+
+From v1.3, the reader checks for a new CrossPoint Bookshelf release the first time it connects to Wi-Fi after starting up. If there is one, it tells you, and an **Update** button shows at the bottom left of the home screen. Tap it, or go to **Settings → System → Check for Updates**, to install it over Wi-Fi. Your books and settings stay as they are.
 
 ## Install
 
@@ -109,7 +118,7 @@ Unplug the A4, hold Power for about 10 seconds, then turn it on.
 
 **Turn on the bookshelf:** if your home screen doesn't look like a bookshelf yet, go to **Settings → Display → UI Theme** and choose **Bookshelf**. This can happen if your reader kept its old settings from the original firmware.
 
-**Updates:** copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
+**Updates:** from v1.3 the reader tells you about new releases over Wi-Fi (see **Updates over Wi-Fi** above). You can also copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
 
 **Going back:** flash your `eego-a4-backup.bin` at `0x0` the same way you installed.
 
