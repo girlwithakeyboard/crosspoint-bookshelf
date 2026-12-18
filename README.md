@@ -28,9 +28,15 @@ From v1.3, the reader checks for a new CrossPoint Bookshelf release the first ti
 
 ## Install
 
-### Already running CrossPoint?
+It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card. No Terminal needed.
 
-If your A4 already has CrossPoint on it and **Settings → System** has **SD Card Firmware Update**, you don't need a computer:
+### 1. Install CrossPoint
+
+Go to [crosspointreader.com](https://crosspointreader.com), click **Install CrossPoint**, choose the **EEGO Reader A4** and follow the steps. You'll need Chrome or Edge on a computer and a USB-C cable that carries data.
+
+Already running CrossPoint? Skip to step 2.
+
+### 2. Add the bookshelf
 
 1. Download `crosspoint-bookshelf-eego_a4.bin` from Releases.
 2. Copy it to the top level of your SD card, or upload it with **File Transfer**.
@@ -39,9 +45,11 @@ If your A4 already has CrossPoint on it and **Settings → System** has **SD Car
 
 Your books and settings stay as they are. You can delete the `.bin` from the card afterwards.
 
-If you can't find **SD Card Firmware Update**, or it says the file is for a different device or is too large, use the full install below instead.
+If it says the file is for a different device or is too large, use the advanced install below instead.
 
-### Full install (from the original firmware)
+<details>
+<summary><b>Advanced: install with a computer (and back up the original firmware)</b></summary>
+
 
 This is a fan-made build and A4 support in CrossPoint is still new, so **back up your reader first**.
 
@@ -112,17 +120,24 @@ Open a terminal and run these one at a time.
 
 In Chrome or Edge, go to espressif.github.io/esptool-js, click **Connect**, pick the reader, set the address to `0x0`, choose `crosspoint-bookshelf-eego_a4-FULL-first-install.bin` and click **Program**. This can't make a backup, so do the backup step above first if you can.
 
-### After installing
 
-Unplug the A4, hold Power for about 10 seconds, then turn it on.
+When it's done, unplug the A4, hold Power for about 10 seconds, then turn it on.
+
+</details>
+
+### After installing
 
 **Turn on the bookshelf:** if your home screen doesn't look like a bookshelf yet, go to **Settings → Display → UI Theme** and choose **Bookshelf**. This can happen if your reader kept its old settings from the original firmware.
 
 **Updates:** from v1.3 the reader tells you about new releases over Wi-Fi (see **Updates over Wi-Fi** above). You can also copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
 
-**Going back:** flash your `eego-a4-backup.bin` at `0x0` the same way you installed.
+**Going back:** to go back to plain CrossPoint, install it again from [crosspointreader.com](https://crosspointreader.com). To go back to the original EEGO firmware, flash your `eego-a4-backup.bin` at `0x0` using the advanced steps.
 
 **Tip:** put your books in folders inside `/books` on the SD card. Each folder becomes a shelf.
+
+## Questions, ideas and bugs
+
+Need help installing, or have an idea? Head to [Discussions](https://github.com/girlwithakeyboard/crosspoint-bookshelf/discussions). Found a bug? Open an [Issue](https://github.com/girlwithakeyboard/crosspoint-bookshelf/issues) and include your version from **Settings → System → About**.
 
 ## Credits
 
