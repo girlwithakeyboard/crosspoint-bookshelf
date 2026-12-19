@@ -2,6 +2,10 @@
 
 A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) for the EEGO Reader A4 with a home screen that looks like a real bookshelf. The look is inspired by AndyHazz's [Bookshelf plugin for KOReader](https://github.com/AndyHazz/bookshelf.koplugin), and all credit for the original design goes to AndyHazz.
 
+There's also a [beta for the Xteink X4 Pro](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/tag/v1.4-x4pro-beta). It's not for the X4, X3 or other models, as the bookshelf needs a touchscreen.
+
+Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought into a new Bookshelf version, so you get both through the normal update check.
+
 ![Overview](0%20Overview.png)
 
 ## What's in it
@@ -12,9 +16,13 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 - **Recent and Collections tabs:** your latest books, and your folders as stacks. Open a collection to see a series in order, with its book numbers.
 - **Make the tabs yours:** hold any tab to edit it, like in AndyHazz's plugin. Rename it, choose what it shows (all books, recent, collections, favourites, reading, finished, unread or one folder), pick spines, covers or a list, change the sort (folder, series, title, author, last read or recently added), move it left or right, hide it, or add new tabs (up to five show at once).
 - **Rename shelves:** tap a shelf's name tag, or hold a collection, to give it a new name. Your folders on the SD card stay as they are. You can also add a folder as its own tab from there.
+- **Home screen clock:** at the top of the screen, next to the battery, in the Now Reading card, or off (**Settings → Display → Home Screen Clock**). It's at the top of the screen by default. Set it to **Off** if you prefer the old look.
+- **Jump A to Z:** tap the page number at the bottom to jump straight to a letter. Great for big libraries.
+- **Browse Files** from the ☰ menu, to find any file on your card.
 - **Finished ticks:** finished books get a tick on their spine, and face-out books get a round tick badge that matches the favourite heart.
 - **Text settings in the reader:** tap the middle of the page, then **T**, to change font, font size, line spacing, alignment, margins and Bold Text without leaving the book. The page changes as you pick.
 - **Bold Text levels, Kindle style:** Off, then 1 to 5. Levels 1 and 2 darken the letter edges like contrast in KOReader, 3 and 4 switch to the bold font, and 5 is the heaviest. Also in **Settings → Reader**.
+- **Clock on Page:** turn off the clock at the top of reading pages for a full page of text (Text panel, or **Settings → Reader**).
 - **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened or see its info.
 - **Reading calendar:** time read each day, days read and your streak, with a day view.
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, tap the bottom-left corner to turn the light on or off, tap the top-right corner to bookmark (with a dog-ear), pinch to change text size, warmer light in the evening, and a 12-hour clock option without AM/PM (**Settings → System → Clock → Clock Format**).
@@ -28,11 +36,9 @@ From v1.3, the reader checks for a new CrossPoint Bookshelf release the first ti
 
 ## Install
 
-It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card.
+It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card. No Terminal needed.
 
 ### 1. Install CrossPoint
-
-This is a fan-made build and A4 support in CrossPoint is still new, so **back up your reader first**.
 
 Go to [crosspointreader.com](https://crosspointreader.com), click **Install CrossPoint**, choose the **EEGO Reader A4** and follow the steps. You'll need Chrome or Edge on a computer and a USB-C cable that carries data.
 
