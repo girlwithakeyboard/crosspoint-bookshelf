@@ -36,7 +36,7 @@ From v1.3, the reader checks for a new CrossPoint Bookshelf release the first ti
 
 ## Install
 
-It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card. No Terminal needed.
+It's two easy steps: put CrossPoint on your reader with the official installer, then add the bookshelf from your SD card.
 
 ### 1. Install CrossPoint
 
