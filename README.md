@@ -2,7 +2,7 @@
 
 A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) for the EEGO Reader A4 with a home screen that looks like a real bookshelf. The look is inspired by AndyHazz's [Bookshelf plugin for KOReader](https://github.com/AndyHazz/bookshelf.koplugin), and all credit for the original design goes to AndyHazz.
 
-There's also a [beta for the Xteink X4 Pro](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/tag/v1.4-x4pro-beta). It's not for the X4, X3 or other models, as the bookshelf needs a touchscreen.
+There's also a [beta for the Xteink X4 Pro](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/tag/v1.4.1-x4pro-beta). It's not for the X4, X3 or other models, as the bookshelf needs a touchscreen.
 
 Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought into a new Bookshelf version, so you get both through the normal update check.
 
