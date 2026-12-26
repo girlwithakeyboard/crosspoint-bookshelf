@@ -171,7 +171,7 @@ The firmware ends up in `.pio/build/<environment>/firmware.bin`. Most of Bookshe
 
 ## Support Bookshelf
 
-Bookshelf is free and always will be. If you'd like to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/girlwithakeyboard) 💛
+Bookshelf is free and always will be. If you'd like to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/girlwithakeyboard) 🩷
 
 ## Credits
 
