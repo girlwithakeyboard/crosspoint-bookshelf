@@ -169,6 +169,10 @@ pio run -e picco-gh_release     # BOOX Picco
 
 The firmware ends up in `.pio/build/<environment>/firmware.bin`. Most of Bookshelf lives in `src/components/BookshelfHomeUi.cpp` (the home screen), with smaller changes to the reader and settings. CrossPoint's original README is in [docs/CROSSPOINT_README.md](docs/CROSSPOINT_README.md).
 
+## Support Bookshelf
+
+Bookshelf is free and always will be. If you'd like to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/girlwithakeyboard) 💛
+
 ## Credits
 
 - [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), MIT licence. This build keeps CrossPoint's licence and copyright notice.
