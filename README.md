@@ -4,7 +4,7 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 
 ### Xteink X4 Pro and BOOX Picco (beta)
 
-**[Download the latest version](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/latest)** and use the files ending in **x4pro** or **picco**. They're only for those readers, not the X4, X3 or other models, as the bookshelf needs a touchscreen.
+**[Download the latest version](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/latest)** and use the files ending in **x4pro** or **picco**. They're only for those readers, not the X4, X3 or other models, as the bookshelf needs a touchscreen. The BOOX Picco installs differently, see [BOOX Picco](#boox-picco) below.
 
 Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought into a new Bookshelf version, so you get both through the normal update check.
 
@@ -41,6 +41,8 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 ## Updates over Wi-Fi
 
 From v1.3, the reader checks for a new CrossPoint Bookshelf release the first time it connects to Wi-Fi after starting up. If there is one, it tells you, and an **Update** button shows at the bottom left of the home screen. Tap it, or go to **Settings → System → Check for Updates**, to install it over Wi-Fi. Your books and settings stay as they are.
+
+This works on the EEGO A4 and Xteink X4 Pro. The BOOX Picco can't update over Wi-Fi or from the SD card, so it updates over USB (see below).
 
 ## Install
 
@@ -141,11 +143,25 @@ When it's done, unplug the A4, hold Power for about 10 seconds, then turn it on.
 
 </details>
 
+### BOOX Picco
+
+The BOOX Picco has no SD Card Firmware Update or Wi-Fi updates in CrossPoint, so Bookshelf goes on over USB, the same way CrossPoint does. Use `crosspoint-bookshelf-picco.bin` and **never the FULL file**: on the BOOX Picco that would replace BOOX's own startup and recovery files.
+
+1. Install CrossPoint first from [crosspointreader.com](https://crosspointreader.com), choosing the BOOX Picco.
+2. Download `crosspoint-bookshelf-picco.bin` from Releases.
+3. Flash it over USB with the BOOX web flasher's **OTA update** mode, the same tool CrossPoint uses on the BOOX Picco.
+
+Prefer the command line? With esptool set up as in the advanced steps above, run:
+```
+esptool --chip esp32s3 write-flash 0xE0000 crosspoint-bookshelf-picco.bin
+```
+This writes only the app, so BOOX's startup and recovery files stay untouched. Use the same steps for each new version.
+
 ### After installing
 
 **Turn on the bookshelf:** if your home screen doesn't look like a bookshelf yet, go to **Settings → Display → UI Theme** and choose **Bookshelf**. This can happen if your reader kept its old settings from the original firmware.
 
-**Updates:** from v1.3 the reader tells you about new releases over Wi-Fi (see **Updates over Wi-Fi** above). You can also copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
+**Updates:** on the EEGO A4 and X4 Pro, from v1.3 the reader tells you about new releases over Wi-Fi (see **Updates over Wi-Fi** above). You can also copy `crosspoint-bookshelf-eego_a4.bin` to the SD card (or upload it with File Transfer) and use **Settings → System → SD Card Firmware Update**. No computer needed. If an older `.bin` with the same name is already on the card, delete it first. Once the update is installed you can delete the `.bin`.
 
 **Going back:** to go back to plain CrossPoint, install it again from [crosspointreader.com](https://crosspointreader.com). To go back to the original EEGO firmware, flash your `eego-a4-backup.bin` at `0x0` using the advanced steps.
 
