@@ -155,6 +155,20 @@ When it's done, unplug the A4, hold Power for about 10 seconds, then turn it on.
 
 Need help installing, or have an idea? Head to [Discussions](https://github.com/girlwithakeyboard/crosspoint-bookshelf/discussions). Found a bug? Open an [Issue](https://github.com/girlwithakeyboard/crosspoint-bookshelf/issues) and include your version from **Settings → System → About**.
 
+## Building from source
+
+Bookshelf builds with [PlatformIO](https://platformio.org), the same way as CrossPoint. It's based on CrossPoint 2.1.0.
+
+```
+git clone --recursive https://github.com/girlwithakeyboard/crosspoint-bookshelf
+cd crosspoint-bookshelf
+pio run -e eego_a4-gh_release   # EEGO Reader A4
+pio run -e x4pro-gh_release     # Xteink X4 Pro
+pio run -e picco-gh_release     # BOOX Picco
+```
+
+The firmware ends up in `.pio/build/<environment>/firmware.bin`. Most of Bookshelf lives in `src/components/BookshelfHomeUi.cpp` (the home screen), with smaller changes to the reader and settings. CrossPoint's original README is in [docs/CROSSPOINT_README.md](docs/CROSSPOINT_README.md).
+
 ## Credits
 
 - [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), MIT licence. This build keeps CrossPoint's licence and copyright notice.
