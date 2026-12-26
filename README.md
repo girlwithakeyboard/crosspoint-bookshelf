@@ -2,9 +2,9 @@
 
 A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader) for the EEGO Reader A4 with a home screen that looks like a real bookshelf. The look is inspired by AndyHazz's [Bookshelf plugin for KOReader](https://github.com/AndyHazz/bookshelf.koplugin), and all credit for the original design goes to AndyHazz.
 
-### Xteink X4 Pro (beta)
+### Xteink X4 Pro and BOOX Picco (beta)
 
-**[Download the latest version](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/latest)** and use the files ending in **x4pro**. It's only for the X4 Pro, not the X4, X3 or other models, as the bookshelf needs a touchscreen.
+**[Download the latest version](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/latest)** and use the files ending in **x4pro** or **picco**. They're only for those readers, not the X4, X3 or other models, as the bookshelf needs a touchscreen.
 
 Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought into a new Bookshelf version, so you get both through the normal update check.
 
@@ -16,7 +16,7 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 - **Tap to preview:** tap a spine to show that book on the Now Reading card, then tap it again to open it. Tap the book you're reading to switch back.
 - **Now Reading card:** cover, description, progress and time left in the book.
 - **Recent and Collections tabs:** your latest books, and your collections as stacks. Open a collection to see a series in order, with its book numbers.
-- **Make your own collections:** hold any book and choose **Add to collection**. A book can be in more than one, and no files are moved. Hold a collection to rename it, delete it or add it as a tab.
+- **Make your own collections:** hold any book and choose **Add to collection**. A book can be in more than one, and no files are moved. Hold a collection to rename it, delete it or add it as a tab. To add lots at once, hold a book, choose **Select several**, tick the books you want and tap **Add to**.
 - **Series as collections:** every series with two or more books gets its own stack, from the book's own series details, so books all in one folder can still be grouped (**Settings → Display → Series as Collections**).
 - **Make the tabs yours:** hold any tab to edit it, like in AndyHazz's plugin. Rename it, choose what it shows (all books, recent, collections, favourites, reading, finished, unread or one folder), pick spines, covers or a list, change the sort (folder, series, title, author, last read or recently added), move it left or right, hide it, or add new tabs (up to five show at once).
 - **Rename shelves:** tap a shelf's name tag, or hold a collection, to give it a new name. Your folders on the SD card stay as they are. You can also add a folder as its own tab from there.
@@ -28,6 +28,8 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 - **Text settings in the reader:** tap the middle of the page, then **T**, to change font, font size, line spacing, alignment, margins and Bold Text without leaving the book. The page changes as you pick.
 - **Bold Text levels, Kindle style:** Off, then 1 to 5. Levels 1 and 2 darken the letter edges like contrast in KOReader, 3 and 4 switch to the bold font, and 5 is the heaviest. Also in **Settings → Reader**.
 - **Ruled lines:** dotted or solid lines under your text, like a notebook (Text panel, or **Settings → Reader**).
+- **Footer:** tap the bottom middle of a page to switch between your status bar, time left, page and chapter, or nothing. Prefer just your own status bar? Turn off **Tap Bottom to Change Footer** (**Settings → Reader**).
+- **Shuffle sleep screen:** picks your custom images or the transparent overlay at random each time (**Settings → Display → Sleep Screen**).
 - **Clock on Page:** turn off the clock at the top of reading pages for a full page of text (Text panel, or **Settings → Reader**).
 - **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened, add it to a collection or see its info.
 - **Reading calendar:** time read each day, days read and your streak, with a day view.
