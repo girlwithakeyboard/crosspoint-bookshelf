@@ -147,15 +147,20 @@ When it's done, unplug the A4, hold Power for about 10 seconds, then turn it on.
 
 The BOOX Picco has no SD Card Firmware Update or Wi-Fi updates in CrossPoint, so Bookshelf goes on over USB, the same way CrossPoint does. Use `crosspoint-bookshelf-picco.bin` and **never the FULL file**: on the BOOX Picco that would replace BOOX's own startup and recovery files.
 
-1. Install CrossPoint first from [crosspointreader.com](https://crosspointreader.com), choosing the BOOX Picco.
-2. Download `crosspoint-bookshelf-picco.bin` from Releases.
-3. Flash it over USB with the BOOX web flasher's **OTA update** mode, the same tool CrossPoint uses on the BOOX Picco.
+1. Download `crosspoint-bookshelf-picco.bin` from Releases (not a FULL file).
+2. On your computer, open [crosspointreader.com/install](https://crosspointreader.com/install) in Chrome or Edge and plug in your BOOX Picco with a USB cable that supports data.
+3. Choose **BOOX**, then **BOOX Picco**.
+4. Under **Advanced options**, choose **Custom .bin** and pick the file you downloaded.
+5. Click **Flash** and follow the steps on the page. Keep the cable connected until it finishes.
+6. Once it restarts, go to Settings → Display → UI Theme and choose **Bookshelf**.
+
+Use the same steps for each new version. If the BOOX Picco isn't running CrossPoint yet, the page explains how to put it in flash mode first.
 
 Prefer the command line? With esptool set up as in the advanced steps above, run:
 ```
 esptool --chip esp32s3 write-flash 0xE0000 crosspoint-bookshelf-picco.bin
 ```
-This writes only the app, so BOOX's startup and recovery files stay untouched. Use the same steps for each new version.
+This writes only the app, so BOOX's startup and recovery files stay untouched.
 
 ### After installing
 
