@@ -124,7 +124,142 @@ int clampPercent(int percent) {
 constexpr char READ_FOLDER[] = "/read";
 // Room above the text for the small clock at the top middle of the page.
 // Room above the text for the page clock; none when the clock is off (a full page).
-int topClockSpace() { return SETTINGS.pageClock ? 18 : 0; }
+// Height of the decoration band: a line and/or a progress bar.
+int decorBand(const bool top) {
+  const bool line = top ? SETTINGS.headerLine != 0 : SETTINGS.footerLine != 0;
+  const bool bar = SETTINGS.progressBar != 0 && (SETTINGS.progressBarAtTop != 0) == top;
+  if (!line && !bar) return 0;
+  return 4 + (line ? 9 : 0) + (bar ? 9 : 0);
+}
+// Room above the page text for the clock or header row, and its decorations.
+// The header text row keeps its usual 18 px; a band below it starts under the
+// text's full line height.
+int headerTextHeight(const GfxRenderer& r) { return 4 + r.getLineHeight(SMALL_FONT_ID); }
+int topClockSpace(const GfxRenderer& r) {
+  const bool text = SETTINGS.pageClock || SETTINGS.hasHeader();
+  const int band = decorBand(true);
+  if (band == 0) return text ? 18 : 0;
+  return (text ? headerTextHeight(r) : 0) + band;
+}
+// Room above the footer for its line or progress bar.
+int bottomDecorSpace() { return decorBand(false); }
+// Height the footer takes above the bottom inset. Bookshelf's own footers need
+// a text line of their own even when everything in CrossPoint's status bar is
+// hidden (its height is then zero, which used to push ours off the screen).
+int readerFooterHeight() {
+  const int bar = UITheme::getReaderStatusBarHeight();
+  const bool ownText = SETTINGS.bookendsMode != 0 && SETTINGS.bookendsMode != CrossPointSettings::BOOKENDS_OFF;
+  if (!ownText || SETTINGS.statusBarSpec().textLaneVisible(true)) return bar;
+  return bar + UITheme::getInstance().getMetrics().statusBarVerticalMargin;
+}
+
+// --- Bookends-style decorations, drawn with lines and shapes so they need no
+// special font. Sizes are in pixels around a centre point.
+void decorSparkle(const GfxRenderer& r, const int cx, const int cy, const int size) {
+  // A four-point twinkle with pinched sides.
+  const int d = std::max(1, (size + 1) / 3);
+  const int xs[] = {cx, cx + d, cx + size, cx + d, cx, cx - d, cx - size, cx - d};
+  const int ys[] = {cy - size, cy - d, cy, cy + d, cy + size, cy + d, cy, cy - d};
+  r.fillPolygon(xs, ys, 8, true);
+}
+void decorHeart(const GfxRenderer& r, const int cx, const int cy, const int s) {
+  // Two lobes and a point: s is about half the width.
+  const int xs[] = {cx, cx - s, cx - s, cx - s / 2, cx, cx + s / 2, cx + s, cx + s};
+  const int ys[] = {cy + s, cy, cy - s / 2, cy - s, cy - s / 2, cy - s, cy - s / 2, cy};
+  r.fillPolygon(xs, ys, 8, true);
+}
+void decorStar(const GfxRenderer& r, const int cx, const int cy, const int rad) {
+  static const float ox[10] = {0.0f, 0.22f, 0.95f, 0.36f, 0.59f, 0.0f, -0.59f, -0.36f, -0.95f, -0.22f};
+  static const float oy[10] = {-1.0f, -0.31f, -0.31f, 0.12f, 0.81f, 0.38f, 0.81f, 0.12f, -0.31f, -0.31f};
+  int xs[10], ys[10];
+  for (int i = 0; i < 10; ++i) {
+    xs[i] = cx + static_cast<int>(ox[i] * rad + (ox[i] >= 0 ? 0.5f : -0.5f));
+    ys[i] = cy + static_cast<int>(oy[i] * rad + (oy[i] >= 0 ? 0.5f : -0.5f));
+  }
+  r.fillPolygon(xs, ys, 10, true);
+}
+// A gentle wave from x0 to x1: amp pixels up and down, one wave every period.
+void decorWave(const GfxRenderer& r, const int x0, const int x1, const int cy, const int amp, const int period,
+               const int width = 1) {
+  int px = x0, py = cy;
+  for (int x = x0 + 1; x <= x1; ++x) {
+    const int phase = (x - x0) % period;
+    // A triangle-smoothed wave: cheap, and reads as a curve at this size.
+    const float t = static_cast<float>(phase) / period;
+    const float v = t < 0.5f ? (t < 0.25f ? t * 4 : (0.5f - t) * 4) : (t < 0.75f ? -(t - 0.5f) * 4 : -(1.0f - t) * 4);
+    const float smooth = v * (2.0f - (v < 0 ? -v : v));  // ease the peaks
+    const int y = cy - static_cast<int>(smooth * amp + (smooth >= 0 ? 0.5f : -0.5f));
+    r.drawLine(px, py, x, y, width, true);
+    px = x;
+    py = y;
+  }
+}
+void decorLine(const GfxRenderer& r, const uint8_t style, const int x0, const int x1, const int cy) {
+  switch (style) {
+    case CrossPointSettings::DL_LINE:
+      r.drawLine(x0, cy, x1, cy, true);
+      break;
+    case CrossPointSettings::DL_DOTTED:
+      for (int x = x0; x + 1 <= x1; x += 6) r.fillRect(x, cy - 1, 2, 2, true);
+      break;
+    case CrossPointSettings::DL_SQUIGGLY:
+      decorWave(r, x0, x1, cy, 2, 14);
+      break;
+    case CrossPointSettings::DL_SPARKLES: {
+      // Sparkles big and small with tiny dots between.
+      const int step = 34;
+      const int count = std::max(1, (x1 - x0) / step);
+      const int start = x0 + ((x1 - x0) - (count - 1) * step) / 2;
+      for (int i = 0; i < count; ++i) {
+        const int x = start + i * step;
+        decorSparkle(r, x, cy, i % 2 ? 3 : 5);
+        if (i + 1 < count) {
+          r.fillRect(x + step / 3, cy, 1, 1, true);
+          r.fillRect(x + 2 * step / 3, cy, 1, 1, true);
+        }
+      }
+      break;
+    }
+    case CrossPointSettings::DL_FLOURISH: {
+      // A printer's rule: lines with a diamond and two little curls in the middle.
+      const int mid = (x0 + x1) / 2;
+      r.drawLine(x0, cy, mid - 26, cy, true);
+      r.drawLine(mid + 26, cy, x1, cy, true);
+      decorWave(r, mid - 25, mid - 7, cy, 3, 18);
+      decorWave(r, mid + 7, mid + 25, cy, 3, 18);
+      const int xs[] = {mid, mid + 4, mid, mid - 4};
+      const int ys[] = {cy - 4, cy, cy + 4, cy};
+      r.fillPolygon(xs, ys, 4, true);
+      break;
+    }
+    default:
+      break;
+  }
+}
+void decorSeparator(const GfxRenderer& r, const uint8_t style, const int cx, const int cy) {
+  switch (style) {
+    case CrossPointSettings::SEP_DOT:
+      r.fillRect(cx - 1, cy - 1, 3, 3, true);
+      break;
+    case CrossPointSettings::SEP_BAR:
+      r.drawLine(cx, cy - 6, cx, cy + 6, true);
+      break;
+    case CrossPointSettings::SEP_HEART:
+      decorHeart(r, cx, cy, 4);
+      break;
+    case CrossPointSettings::SEP_STAR:
+      decorStar(r, cx, cy, 5);
+      break;
+    case CrossPointSettings::SEP_SPARKLE:
+      decorSparkle(r, cx, cy, 6);
+      break;
+    case CrossPointSettings::SEP_SQUIGGLE:
+      decorWave(r, cx - 6, cx + 6, cy, 2, 12);
+      break;
+    default:
+      break;
+  }
+}
 
 bool isInReadFolder(const std::string& path) {
   constexpr size_t n = sizeof(READ_FOLDER) - 1;
@@ -660,7 +795,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
 
   int marginTop, marginRight, marginBottom, marginLeft;
   renderer.getOrientedViewableTRBL(&marginTop, &marginRight, &marginBottom, &marginLeft);
-  marginTop += SETTINGS.screenMargin + topClockSpace();
+  marginTop += SETTINGS.screenMargin + topClockSpace(renderer);
   marginLeft += SETTINGS.screenMargin + SETTINGS.sideMargin;
 
   std::string chapterTitle;
@@ -780,7 +915,7 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
                                    &orientedMarginLeft);
-  orientedMarginTop += SETTINGS.screenMargin + topClockSpace();
+  orientedMarginTop += SETTINGS.screenMargin + topClockSpace(renderer);
   orientedMarginLeft += SETTINGS.screenMargin + SETTINGS.sideMargin;
   auto selector = makeUniqueNoThrow<EpubReaderFootnoteSelectActivity>(renderer, mappedInput, std::move(page),
                                                                       orientedMarginLeft, orientedMarginTop);
@@ -1857,22 +1992,22 @@ void EpubReaderActivity::renderBook() {
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
                                    &orientedMarginLeft);
-  orientedMarginTop += SETTINGS.screenMargin + topClockSpace();
+  orientedMarginTop += SETTINGS.screenMargin + topClockSpace(renderer);
   orientedMarginLeft += SETTINGS.screenMargin + SETTINGS.sideMargin;
   orientedMarginRight += SETTINGS.screenMargin + SETTINGS.sideMargin;
 
-  const uint8_t statusBarHeight = UITheme::getReaderStatusBarHeight();
+  const uint8_t statusBarHeight = readerFooterHeight();
 
   if (automaticPageTurnActive &&
       (statusBarHeight == 0 || statusBarHeight == UITheme::getInstance().getProgressBarHeight())) {
-    orientedMarginBottom +=
-        SETTINGS.screenMargin + statusBarHeight + UITheme::getInstance().getMetrics().statusBarVerticalMargin;
+    orientedMarginBottom += SETTINGS.screenMargin + statusBarHeight +
+                            UITheme::getInstance().getMetrics().statusBarVerticalMargin + bottomDecorSpace();
   } else {
     // statusBarOffsetY lowers the status line toward the edge; the text follows it down.
-    const int statusLane = SETTINGS.statusBarSpec().textLaneVisible(true)
+    const int statusLane = SETTINGS.statusBarSpec().textLaneVisible(true) || SETTINGS.bookendsMode != 0
                                ? std::max(0, statusBarHeight - UITheme::getStatusBarOffsetY(renderer))
                                : statusBarHeight;
-    orientedMarginBottom += SETTINGS.screenMargin + statusLane;
+    orientedMarginBottom += SETTINGS.screenMargin + statusLane + bottomDecorSpace();
   }
 
   const uint16_t viewportWidth = renderer.getScreenWidth() - orientedMarginLeft - orientedMarginRight;
@@ -2282,7 +2417,22 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
 void EpubReaderActivity::rememberCurrentContentOffset() {
   cachedVisibleTextOffset.reset();
   if (section && section->currentPage >= 0 && section->currentPage < section->pageCount) {
-    cachedVisibleTextOffset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(section->currentPage));
+    const auto page = static_cast<uint16_t>(section->currentPage);
+    cachedVisibleTextOffset = section->getVisibleTextOffsetForPage(page);
+    if (!cachedVisibleTextOffset) return;
+    // Laying a page out again lands on the page holding this offset, which can
+    // start earlier. Keep the first anchor while it is still on the page, so
+    // repeated changes (stepping footers) don't creep backwards.
+    const auto next = page + 1 < section->pageCount
+                          ? section->getVisibleTextOffsetForPage(static_cast<uint16_t>(page + 1))
+                          : decltype(cachedVisibleTextOffset){};
+    if (layoutAnchor && layoutAnchorSpine == currentSpineIndex && *layoutAnchor >= *cachedVisibleTextOffset &&
+        (!next || *layoutAnchor < *next)) {
+      cachedVisibleTextOffset = layoutAnchor;
+    } else {
+      layoutAnchor = cachedVisibleTextOffset;
+      layoutAnchorSpine = currentSpineIndex;
+    }
   }
 }
 
@@ -2775,7 +2925,11 @@ void EpubReaderActivity::renderStatusBar() const {
     }
   }
 
-  {
+  if (SETTINGS.headerDecorated()) renderBookendDecor(true, bookProgress, sectionChapterProg);
+  if (SETTINGS.hasHeader()) {
+    renderBookendRow(true, SETTINGS.headerLeft, SETTINGS.headerCentre, SETTINGS.headerRight, bookProgress,
+                     sectionChapterProg);
+  } else {
     // The time, small, at the top middle of every page (all footer modes).
     char clock[16] = "";
     if (SETTINGS.pageClock && halClock.isAvailable() && halClock.formatTime(clock, sizeof(clock), SETTINGS.clock12Hour(), SETTINGS.clockShowAmPm()) && clock[0]) {
@@ -2786,7 +2940,7 @@ void EpubReaderActivity::renderStatusBar() const {
     }
   }
 
-  if (SETTINGS.bookendsMode != 0 && SETTINGS.bookshelfFooters) {
+  if (SETTINGS.bookendsMode != 0) {
     renderBookends(bookProgress, sectionChapterProg);
     return;
   }
@@ -3961,10 +4115,17 @@ bool EpubReaderActivity::handleReaderGestures() {
     }
     if (bottom && x >= width / 3 && x < width - width / 3 && SETTINGS.bookshelfFooters) {
       // Bottom middle: next footer mode, the last one blank.
-      SETTINGS.bookendsMode = static_cast<uint8_t>((SETTINGS.bookendsMode + 1) % CrossPointSettings::BOOKENDS_MODES);
-      SETTINGS.saveToFile();
+      // Steps status bar, time left, clock and battery, custom, blank.
+      static constexpr uint8_t kNext[CrossPointSettings::BOOKENDS_MODES] = {1, 2, 4, 0, 3};
+      const int heightBefore = readerFooterHeight();
+      SETTINGS.bookendsMode = kNext[SETTINGS.bookendsMode % CrossPointSettings::BOOKENDS_MODES];
       haptic_feedback::touchAction();
-      requestUpdate();
+      if (readerFooterHeight() != heightBefore) {
+        applyTextSettingLive();  // the footer gained or lost its line: lay the page out again
+      } else {
+        SETTINGS.saveToFile();
+        requestUpdate();
+      }
       return true;
     }
     return false;
@@ -3975,16 +4136,223 @@ bool EpubReaderActivity::handleReaderGestures() {
 }
 
 // Bookends-style footer modes (stepped by a tap on the bottom middle). The
-// page layout keeps the status bar's space whatever the mode, so text never
-// reflows when the footer changes.
+// page layout keeps the status bar's space whatever the mode, so text only
+// reflows when CrossPoint's own bar is hidden and ours needs a line.
+// One slot's text for a header or footer item.
+void EpubReaderActivity::bookendItemText(const uint8_t item, char* out, const size_t n, const float bookProgress,
+                                         const float chapterFraction) const {
+  out[0] = 0;
+  const auto duration = [](char* o, size_t m, int minutes) {
+    if (minutes >= 60) {
+      snprintf(o, m, "%d:%02d", minutes / 60, minutes % 60);
+    } else {
+      snprintf(o, m, "%d min", std::max(1, minutes));
+    }
+  };
+  switch (item) {
+    case CrossPointSettings::BE_CLOCK:
+      if (halClock.isAvailable()) halClock.formatTime(out, n, SETTINGS.clock12Hour(), SETTINGS.clockShowAmPm());
+      break;
+    case CrossPointSettings::BE_BATTERY:
+      snprintf(out, n, "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+      break;
+    case CrossPointSettings::BE_PAGE:
+      if (section && section->pageCount > 0)
+        snprintf(out, n, "%d/%d", section->currentPage + 1, static_cast<int>(section->estimatedTotalPages()));
+      break;
+    case CrossPointSettings::BE_PAGES_LEFT:
+      if (section && section->pageCount > 0) {
+        const int left = static_cast<int>(section->estimatedTotalPages()) - section->currentPage - 1;
+        snprintf(out, n, tr(STR_PAGES_LEFT_FORMAT), std::max(0, left));
+      }
+      break;
+    case CrossPointSettings::BE_BOOK_PERCENT:
+      snprintf(out, n, "%d%%", static_cast<int>(bookProgress + 0.5f));
+      break;
+    case CrossPointSettings::BE_CHAPTER_PERCENT:
+      snprintf(out, n, "%d%%", static_cast<int>(chapterFraction * 100.0f + 0.5f));
+      break;
+    case CrossPointSettings::BE_CHAPTER_TITLE:
+      if (statusTitleSpine != currentSpineIndex && epub) {
+        const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+        statusTitle = tocIndex != -1 ? epub->getTocItem(tocIndex).title : "";
+        statusTitleSpine = currentSpineIndex;
+      }
+      snprintf(out, n, "%s", statusTitle.c_str());
+      break;
+    case CrossPointSettings::BE_BOOK_TITLE:
+      if (epub) snprintf(out, n, "%s", epub->getTitle().c_str());
+      break;
+    case CrossPointSettings::BE_AUTHOR:
+      if (epub) snprintf(out, n, "%s", epub->getAuthor().c_str());
+      break;
+    case CrossPointSettings::BE_TIME_LEFT_CHAPTER:
+    case CrossPointSettings::BE_TIME_LEFT_BOOK: {
+      const float speed = std::max(200.0f, readingSpeed::bytesPerMinute());
+      const float bookSize = epub ? static_cast<float>(epub->getBookSize()) : 0.0f;
+      if (bookSize <= 0) break;
+      char t[16];
+      if (item == CrossPointSettings::BE_TIME_LEFT_CHAPTER) {
+        const float before =
+            currentSpineIndex >= 1 ? static_cast<float>(epub->getCumulativeSpineItemSize(currentSpineIndex - 1)) : 0.0f;
+        const float chapterSize = static_cast<float>(epub->getCumulativeSpineItemSize(currentSpineIndex)) - before;
+        duration(t, sizeof(t), static_cast<int>(chapterSize * (1.0f - chapterFraction) / speed + 0.5f));
+        snprintf(out, n, "%s %s", t, tr(STR_LEFT_IN_CHAPTER));
+      } else {
+        duration(t, sizeof(t), static_cast<int>(bookSize * (1.0f - bookProgress / 100.0f) / speed + 0.5f));
+        snprintf(out, n, "%s %s", t, tr(STR_LEFT_IN_BOOK));
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// Draws a header (top) or footer row of three slots. The centre text shortens
+// to fit between the side slots.
+void EpubReaderActivity::renderBookendRow(const bool top, const uint8_t l, const uint8_t c, const uint8_t r,
+                                          const float bookProgress, const float chapterFraction) const {
+  int mt, mr, mb, ml;
+  renderer.getOrientedViewableTRBL(&mt, &mr, &mb, &ml);
+  const int screenH = renderer.getScreenHeight();
+  const int screenW = renderer.getScreenWidth();
+  const auto metrics = UITheme::getInstance().getMetrics();
+  const int y = top ? mt + 4
+                    : screenH - readerFooterHeight() - mb - 4 + UITheme::getStatusBarOffsetY(renderer);
+  // The same side inset top and bottom, so header and footer slots line up.
+  const int cornerR = BoardConfig::ACTIVE.bottomCornerRadius != 0 ? BoardConfig::ACTIVE.bottomCornerRadius
+                                                                  : BoardConfig::ACTIVE.cornerRadius;
+  const int leftX = metrics.statusBarHorizontalMargin + std::max(ml, cornerR) + 1;
+  const int rightX = screenW - metrics.statusBarHorizontalMargin - std::max(mr, cornerR);
+  char left[96], centre[128], right[96];
+  bookendItemText(l, left, sizeof(left), bookProgress, chapterFraction);
+  bookendItemText(c, centre, sizeof(centre), bookProgress, chapterFraction);
+  bookendItemText(r, right, sizeof(right), bookProgress, chapterFraction);
+  const int third = (rightX - leftX) / 3;
+  // Side slots may take more than a third when the centre is empty.
+  const int sideRoom = centre[0] ? third - 8 : (rightX - leftX) / 2 - 8;
+  int lw = 0, rw = 0;
+  if (left[0]) {
+    const std::string fit = renderer.truncatedText(SMALL_FONT_ID, left, sideRoom);
+    renderer.drawText(SMALL_FONT_ID, leftX, y, fit.c_str());
+    lw = renderer.getTextWidth(SMALL_FONT_ID, fit.c_str());
+  }
+  if (right[0]) {
+    const std::string fit = renderer.truncatedText(SMALL_FONT_ID, right, sideRoom);
+    rw = renderer.getTextWidth(SMALL_FONT_ID, fit.c_str());
+    renderer.drawText(SMALL_FONT_ID, rightX - rw, y, fit.c_str());
+  }
+  const int sepRoom = SETTINGS.slotSeparator ? 16 : 0;
+  const int cy = y + renderer.getLineHeight(SMALL_FONT_ID) / 2;
+  if (centre[0]) {
+    const int room = rightX - leftX - 2 * std::max(lw, rw) - 24 - 2 * sepRoom;
+    if (room > 40) {
+      const std::string fit = renderer.truncatedText(SMALL_FONT_ID, centre, room);
+      const int cw = renderer.getTextWidth(SMALL_FONT_ID, fit.c_str());
+      const int cx = (screenW - cw) / 2;
+      renderer.drawText(SMALL_FONT_ID, cx, y, fit.c_str());
+      if (SETTINGS.slotSeparator) {
+        if (left[0]) decorSeparator(renderer, SETTINGS.slotSeparator, cx - 12, cy);
+        if (right[0]) decorSeparator(renderer, SETTINGS.slotSeparator, cx + cw + 12, cy);
+      }
+    }
+  } else if (SETTINGS.slotSeparator && left[0] && right[0]) {
+    decorSeparator(renderer, SETTINGS.slotSeparator, screenW / 2, cy);
+  }
+}
+
+// The header's or footer's line and progress bar, in the band between the
+// slots and the page text.
+void EpubReaderActivity::renderBookendDecor(const bool top, const float bookProgress,
+                                            const float chapterFraction) const {
+  int mt, mr, mb, ml;
+  renderer.getOrientedViewableTRBL(&mt, &mr, &mb, &ml);
+  const int screenH = renderer.getScreenHeight();
+  const int screenW = renderer.getScreenWidth();
+  const auto metrics = UITheme::getInstance().getMetrics();
+  const int cornerR = BoardConfig::ACTIVE.bottomCornerRadius != 0 ? BoardConfig::ACTIVE.bottomCornerRadius
+                                                                  : BoardConfig::ACTIVE.cornerRadius;
+  const int x0 = metrics.statusBarHorizontalMargin + std::max(ml, cornerR) + 1;
+  const int x1 = screenW - metrics.statusBarHorizontalMargin - std::max(mr, cornerR);
+  // Band edges: next to the slot text sits the bar, next to the page the line.
+  const bool line = (top ? SETTINGS.headerLine : SETTINGS.footerLine) != 0;
+  const bool bar = SETTINGS.progressBar && (SETTINGS.progressBarAtTop != 0) == top;
+  int barY = 0, lineY = 0;
+  if (top) {
+    const int start = mt + ((SETTINGS.pageClock || SETTINGS.hasHeader()) ? headerTextHeight(renderer) : 0) + 2;
+    barY = start + 4;
+    lineY = bar ? start + 13 : start + 4;
+  } else {
+    const int textY =
+        screenH - readerFooterHeight() - mb - 4 + UITheme::getStatusBarOffsetY(renderer);
+    const int end = textY - 3;
+    barY = end - 4;
+    lineY = bar ? end - 13 : end - 4;
+  }
+  const uint8_t lineStyle = top ? SETTINGS.headerLine : SETTINGS.footerLine;
+  if (line) decorLine(renderer, lineStyle, x0, x1, lineY);
+  if (!bar) return;
+  const int cy = barY;
+  float fraction = SETTINGS.progressBar == CrossPointSettings::PB_CHAPTER ? chapterFraction : bookProgress / 100.0f;
+  fraction = std::clamp(fraction, 0.0f, 1.0f);
+  const int w = x1 - x0;
+  const int done = static_cast<int>(w * fraction + 0.5f);
+  switch (SETTINGS.progressBarStyle) {
+    case CrossPointSettings::BS_BORDERED:
+      renderer.drawRect(x0, cy - 3, w, 7, true);
+      if (done > 4) renderer.fillRect(x0 + 2, cy - 1, done - 4, 3, true);
+      break;
+    case CrossPointSettings::BS_ROUNDED:
+      renderer.drawRoundedRect(x0, cy - 3, w, 7, 1, 3, true);
+      if (done > 4) renderer.fillRoundedRect(x0 + 1, cy - 2, done - 2, 5, 2, Color::Black);
+      break;
+    case CrossPointSettings::BS_WAVE:
+      if (done > 2) decorWave(renderer, x0, x0 + done, cy, 2, 14, 2);
+      if (done < w) {
+        for (int x = x0 + done + 3; x < x1; x += 4) renderer.drawPixel(x, cy, true);
+      }
+      break;
+    default:  // thin
+      renderer.drawLine(x0, cy, x1, cy, true);
+      if (done > 0) renderer.fillRect(x0, cy - 1, done, 3, true);
+      break;
+  }
+  if (SETTINGS.progressBar == CrossPointSettings::PB_BOOK_TICKS && epub) {
+    if (barTicks.empty() && epub->getBookSize() > 0) {
+      // Where each top-level chapter starts, worked out once per book.
+      const float size = static_cast<float>(epub->getBookSize());
+      const int n = std::min(epub->getTocItemsCount(), 400);
+      for (int i = 0; i < n; ++i) {
+        const auto item = epub->getTocItem(i);
+        if (item.level > 1 || item.spineIndex <= 0) continue;
+        barTicks.push_back(static_cast<float>(epub->getCumulativeSpineItemSize(item.spineIndex - 1)) / size);
+      }
+      if (barTicks.empty()) barTicks.push_back(-1.0f);  // none: don't look again
+    }
+    for (const float t : barTicks) {
+      if (t <= 0.0f || t >= 1.0f) continue;
+      const int x = x0 + static_cast<int>(w * t + 0.5f);
+      // Ticks show through the filled part as gaps.
+      renderer.drawLine(x, cy - 3, x, cy + 3, x > x0 + done);
+    }
+  }
+}
+
 void EpubReaderActivity::renderBookends(const float bookProgress, const float chapterFraction) const {
+  if (SETTINGS.footerDecorated() && SETTINGS.bookendsMode != CrossPointSettings::BOOKENDS_OFF) renderBookendDecor(false, bookProgress, chapterFraction);
+  if (SETTINGS.bookendsMode == CrossPointSettings::BOOKENDS_CUSTOM) {
+    renderBookendRow(false, SETTINGS.footerLeft, SETTINGS.footerCentre, SETTINGS.footerRight, bookProgress,
+                     chapterFraction);
+    return;
+  }
   if (SETTINGS.bookendsMode >= 3) return;  // blank
   int mt, mr, mb, ml;
   renderer.getOrientedViewableTRBL(&mt, &mr, &mb, &ml);
   const int screenH = renderer.getScreenHeight();
   const int screenW = renderer.getScreenWidth();
   const auto metrics = UITheme::getInstance().getMetrics();
-  const int textY = screenH - UITheme::getReaderStatusBarHeight() - mb - 4 + UITheme::getStatusBarOffsetY(renderer);
+  const int textY = screenH - readerFooterHeight() - mb - 4 + UITheme::getStatusBarOffsetY(renderer);
   const int corner = BoardConfig::ACTIVE.bottomCornerRadius != 0 ? BoardConfig::ACTIVE.bottomCornerRadius
                                                                  : BoardConfig::ACTIVE.cornerRadius;
   const int leftX = metrics.statusBarHorizontalMargin + std::max(ml, corner) + 1;
@@ -4017,7 +4385,7 @@ void EpubReaderActivity::renderBookends(const float bookProgress, const float ch
   } else if (SETTINGS.bookendsMode == 2) {
     // Page, chapter, battery (the time sits at the top of the page).
     if (section && section->pageCount > 0)
-      snprintf(left, sizeof(left), "%d/%d", section->currentPage + 1, static_cast<int>(section->pageCount));
+      snprintf(left, sizeof(left), "%d/%d", section->currentPage + 1, static_cast<int>(section->estimatedTotalPages()));
     snprintf(right, sizeof(right), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
     if (statusTitleSpine != currentSpineIndex && epub) {
       const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);

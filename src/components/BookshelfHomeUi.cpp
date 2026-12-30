@@ -8,6 +8,7 @@
 #include <HalClock.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
+#include <cstdlib>
 #include <Logging.h>
 #include <I18n.h>
 #include <Memory.h>
@@ -144,6 +145,63 @@ void BookshelfHomeUi::begin(const RecentBook* current, const bool plugins) {
   loadHero();
 }
 
+namespace {
+// The card's description, tags and rating, kept in the book's cache folder
+// after the first read, so the card doesn't unzip the book every time Home
+// opens or a spine is previewed.
+bool loadCachedBlurb(Epub& epub, Epub::Blurb& out) {
+  const std::string file = epub.getCachePath() + "/blurb.txt";
+  std::string text;
+  if (Storage.exists(file.c_str()) && Storage.readFileToString("HOME", file, 16 * 1024, text) &&
+      text.rfind("B1\n", 0) == 0) {
+    size_t at = 3;
+    const auto next = [&](std::string& field) {
+      const size_t nl = text.find('\n', at);
+      if (nl == std::string::npos) return false;
+      field = text.substr(at, nl - at);
+      at = nl + 1;
+      return true;
+    };
+    std::string rating, count, subjects;
+    if (next(rating) && next(count) && next(out.title) && next(out.author) && next(subjects)) {
+      out.ratingHalfStars = atoi(rating.c_str());
+      out.subjectCount = strtoul(count.c_str(), nullptr, 10);
+      out.subjects.clear();
+      size_t a = 0;
+      while (a < subjects.size()) {
+        size_t b = subjects.find('\x1f', a);
+        if (b == std::string::npos) b = subjects.size();
+        if (b > a) out.subjects.push_back(subjects.substr(a, b - a));
+        a = b + 1;
+      }
+      out.description = text.substr(at);
+      return true;
+    }
+  }
+  if (!epub.loadBlurb(out)) return false;
+  if (Storage.exists(epub.getCachePath().c_str())) {
+    std::string save = "B1\n" + std::to_string(out.ratingHalfStars) + "\n" + std::to_string(out.subjectCount) + "\n";
+    const auto clean = [](std::string v) {
+      for (char& c : v)
+        if (c == '\n' || c == '\x1f') c = ' ';
+      return v;
+    };
+    save += clean(out.title) + "\n" + clean(out.author) + "\n";
+    for (size_t i = 0; i < out.subjects.size(); ++i) {
+      if (i) save += '\x1f';
+      save += clean(out.subjects[i]);
+    }
+    save += "\n" + out.description;
+    HalFile f;
+    if (Storage.openFileForWrite("HOME", file, f)) {
+      f.write(reinterpret_cast<const uint8_t*>(save.data()), save.size());
+      f.close();
+    }
+  }
+  return true;
+}
+}  // namespace
+
 void BookshelfHomeUi::loadHero() {
   progress = -1;
   minutesLeft = -1;
@@ -170,7 +228,7 @@ void BookshelfHomeUi::loadHero() {
     // Package text for the card; the parser objects are too big for the stack.
     auto epub = makeUniqueNoThrow<Epub>(hero.path, "/.crosspoint");
     auto blurb = makeUniqueNoThrow<Epub::Blurb>();
-    if (epub && blurb && epub->loadBlurb(*blurb)) {
+    if (epub && blurb && loadCachedBlurb(*epub, *blurb)) {
       description = std::move(blurb->description);
       tags = std::move(blurb->subjects);
       tagCount = std::max(blurb->subjectCount, tags.size());
@@ -206,6 +264,7 @@ void BookshelfHomeUi::previewBook(const int b) {
   selectedBook = b;
   hero = RecentBook{books[b].path, books[b].title, "", books[b].coverBmpPath};
   hasHero = true;
+  const Epub::IdentityScope oneLookupPerBook;
   loadHero();
   coverCache.invalidate(0);
 }

@@ -385,9 +385,43 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     return kContrast[boldText % BOLD_TEXT_LEVELS];
   }
   // Reader footer, stepped by a tap on the bottom middle of the page:
-  // 0 = the status bar as set up, 1 = time left, 2 = clock and battery, 3 = blank.
-  static constexpr uint8_t BOOKENDS_MODES = 4;
+  // 0 = the status bar as set up, 1 = time left, 2 = clock and battery, 3 = blank,
+  // 4 = custom (the footer slots below). The tap steps 0, 1, 2, 4, 3.
+  static constexpr uint8_t BOOKENDS_MODES = 5;
+  static constexpr uint8_t BOOKENDS_OFF = 3;
+  static constexpr uint8_t BOOKENDS_CUSTOM = 4;
   uint8_t bookendsMode = 0;
+  // Saved from 1.7.1 on: turning off the bottom tap no longer hides the footer
+  // picked above, so older saves with the tap off go back to CrossPoint's bar.
+  uint8_t footerSetting = 1;
+  // Header and footer slots (left, centre, right), each one of BookendItem.
+  // The header shows whenever any of its slots is set; the footer slots show
+  // in the custom footer mode.
+  enum BookendItem : uint8_t {
+    BE_NONE = 0, BE_CLOCK, BE_BATTERY, BE_PAGE, BE_PAGES_LEFT, BE_BOOK_PERCENT,
+    BE_CHAPTER_PERCENT, BE_CHAPTER_TITLE, BE_BOOK_TITLE, BE_AUTHOR, BE_TIME_LEFT_CHAPTER,
+    BE_TIME_LEFT_BOOK, BE_ITEM_COUNT
+  };
+  uint8_t headerLeft = BE_NONE;
+  uint8_t headerCentre = BE_NONE;
+  uint8_t headerRight = BE_NONE;
+  uint8_t footerLeft = BE_PAGE;
+  uint8_t footerCentre = BE_CHAPTER_TITLE;
+  uint8_t footerRight = BE_BOOK_PERCENT;
+  bool hasHeader() const { return headerLeft || headerCentre || headerRight; }
+  // Decorations, Bookends-style. Lines run under the header / above the footer.
+  enum DecorLine : uint8_t { DL_OFF = 0, DL_LINE, DL_DOTTED, DL_SQUIGGLY, DL_SPARKLES, DL_FLOURISH, DL_COUNT };
+  enum ProgressBar : uint8_t { PB_OFF = 0, PB_CHAPTER, PB_BOOK, PB_BOOK_TICKS, PB_COUNT };
+  enum BarStyle : uint8_t { BS_THIN = 0, BS_BORDERED, BS_ROUNDED, BS_WAVE, BS_COUNT };
+  enum Separator : uint8_t { SEP_OFF = 0, SEP_DOT, SEP_BAR, SEP_HEART, SEP_STAR, SEP_SPARKLE, SEP_SQUIGGLE, SEP_COUNT };
+  uint8_t headerLine = DL_OFF;
+  uint8_t footerLine = DL_OFF;
+  uint8_t progressBar = PB_OFF;
+  uint8_t progressBarStyle = BS_THIN;
+  uint8_t progressBarAtTop = 0;  // 0 = footer, 1 = header
+  uint8_t slotSeparator = SEP_OFF;
+  bool headerDecorated() const { return headerLine || (progressBar && progressBarAtTop); }
+  bool footerDecorated() const { return footerLine || (progressBar && !progressBarAtTop); }
   // Warmer front light in the evening, between these hours (24h clock).
   uint8_t eveningWarmthOn = 1;
   uint8_t eveningWarmth = 80;
@@ -397,6 +431,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // OPDS server list. Persisted via a category-less SettingInfo::String in
   // SettingsList.h, so it stays out of the on-device Settings screen.
   char opdsDownloadFolder[64] = "";
+  // The Bookshelf version whose What's New screen has been shown.
+  char whatsNewSeen[12] = "";
   // On-disk filename format for OPDS downloads (0=Author-Title default, 1=Title-Author,
   // 2=Title, 3=server file name). See OpdsFilenameFormat. Persisted via a category-less SettingInfo::Enum,
   // edited from the OPDS server list; hidden from the on-device Settings screen.

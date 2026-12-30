@@ -129,8 +129,40 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Toggle(StrId::STR_SERIES_SHELVES, &CrossPointSettings::seriesCollections, "seriesCollections",
                            StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::Enum(StrId::STR_FOOTER, &CrossPointSettings::bookendsMode,
+                         {StrId::STR_FOOTER_CROSSPOINT, StrId::STR_FOOTER_TIME_LEFT, StrId::STR_FOOTER_PAGE_BATTERY,
+                          StrId::STR_STATE_OFF, StrId::STR_CUSTOM},
+                         "bookendsMode", StrId::STR_CAT_READER));
   emit(SettingInfo::Toggle(StrId::STR_BOOKSHELF_FOOTERS, &CrossPointSettings::bookshelfFooters, "bookshelfFooters",
                            StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_HEADER_LEFT, &CrossPointSettings::headerLeft,
+                         {StrId::STR_BE_NONE, StrId::STR_BE_CLOCK, StrId::STR_BE_BATTERY, StrId::STR_BE_PAGE, StrId::STR_BE_PAGES_LEFT, StrId::STR_BE_BOOK_PERCENT, StrId::STR_BE_CHAPTER_PERCENT, StrId::STR_BE_CHAPTER_TITLE, StrId::STR_BE_BOOK_TITLE, StrId::STR_BE_AUTHOR, StrId::STR_BE_TIME_LEFT_CHAPTER, StrId::STR_BE_TIME_LEFT_BOOK}, "headerLeft", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_HEADER_CENTRE, &CrossPointSettings::headerCentre,
+                         {StrId::STR_BE_NONE, StrId::STR_BE_CLOCK, StrId::STR_BE_BATTERY, StrId::STR_BE_PAGE, StrId::STR_BE_PAGES_LEFT, StrId::STR_BE_BOOK_PERCENT, StrId::STR_BE_CHAPTER_PERCENT, StrId::STR_BE_CHAPTER_TITLE, StrId::STR_BE_BOOK_TITLE, StrId::STR_BE_AUTHOR, StrId::STR_BE_TIME_LEFT_CHAPTER, StrId::STR_BE_TIME_LEFT_BOOK}, "headerCentre", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_HEADER_RIGHT, &CrossPointSettings::headerRight,
+                         {StrId::STR_BE_NONE, StrId::STR_BE_CLOCK, StrId::STR_BE_BATTERY, StrId::STR_BE_PAGE, StrId::STR_BE_PAGES_LEFT, StrId::STR_BE_BOOK_PERCENT, StrId::STR_BE_CHAPTER_PERCENT, StrId::STR_BE_CHAPTER_TITLE, StrId::STR_BE_BOOK_TITLE, StrId::STR_BE_AUTHOR, StrId::STR_BE_TIME_LEFT_CHAPTER, StrId::STR_BE_TIME_LEFT_BOOK}, "headerRight", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_FOOTER_LEFT, &CrossPointSettings::footerLeft,
+                         {StrId::STR_BE_NONE, StrId::STR_BE_CLOCK, StrId::STR_BE_BATTERY, StrId::STR_BE_PAGE, StrId::STR_BE_PAGES_LEFT, StrId::STR_BE_BOOK_PERCENT, StrId::STR_BE_CHAPTER_PERCENT, StrId::STR_BE_CHAPTER_TITLE, StrId::STR_BE_BOOK_TITLE, StrId::STR_BE_AUTHOR, StrId::STR_BE_TIME_LEFT_CHAPTER, StrId::STR_BE_TIME_LEFT_BOOK}, "footerLeft", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_FOOTER_CENTRE, &CrossPointSettings::footerCentre,
+                         {StrId::STR_BE_NONE, StrId::STR_BE_CLOCK, StrId::STR_BE_BATTERY, StrId::STR_BE_PAGE, StrId::STR_BE_PAGES_LEFT, StrId::STR_BE_BOOK_PERCENT, StrId::STR_BE_CHAPTER_PERCENT, StrId::STR_BE_CHAPTER_TITLE, StrId::STR_BE_BOOK_TITLE, StrId::STR_BE_AUTHOR, StrId::STR_BE_TIME_LEFT_CHAPTER, StrId::STR_BE_TIME_LEFT_BOOK}, "footerCentre", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_FOOTER_RIGHT, &CrossPointSettings::footerRight,
+                         {StrId::STR_BE_NONE, StrId::STR_BE_CLOCK, StrId::STR_BE_BATTERY, StrId::STR_BE_PAGE, StrId::STR_BE_PAGES_LEFT, StrId::STR_BE_BOOK_PERCENT, StrId::STR_BE_CHAPTER_PERCENT, StrId::STR_BE_CHAPTER_TITLE, StrId::STR_BE_BOOK_TITLE, StrId::STR_BE_AUTHOR, StrId::STR_BE_TIME_LEFT_CHAPTER, StrId::STR_BE_TIME_LEFT_BOOK}, "footerRight", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_HEADER_LINE, &CrossPointSettings::headerLine, {StrId::STR_STATE_OFF, StrId::STR_DL_LINE, StrId::STR_DL_DOTTED, StrId::STR_DL_SQUIGGLY, StrId::STR_DL_SPARKLES, StrId::STR_DL_FLOURISH}, "headerLine",
+                         StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_FOOTER_LINE, &CrossPointSettings::footerLine, {StrId::STR_STATE_OFF, StrId::STR_DL_LINE, StrId::STR_DL_DOTTED, StrId::STR_DL_SQUIGGLY, StrId::STR_DL_SPARKLES, StrId::STR_DL_FLOURISH}, "footerLine",
+                         StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_BE_PROGRESS_BAR, &CrossPointSettings::progressBar,
+                         {StrId::STR_STATE_OFF, StrId::STR_PB_CHAPTER, StrId::STR_PB_BOOK, StrId::STR_PB_BOOK_TICKS},
+                         "progressBar", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_PROGRESS_BAR_STYLE, &CrossPointSettings::progressBarStyle,
+                         {StrId::STR_BS_THIN, StrId::STR_BS_BORDERED, StrId::STR_BS_ROUNDED, StrId::STR_BS_WAVE},
+                         "progressBarStyle", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_PROGRESS_BAR_PLACE, &CrossPointSettings::progressBarAtTop,
+                         {StrId::STR_PLACE_FOOTER, StrId::STR_PLACE_HEADER}, "progressBarAtTop", StrId::STR_CAT_READER));
+  emit(SettingInfo::Enum(StrId::STR_SLOT_SEPARATOR, &CrossPointSettings::slotSeparator,
+                         {StrId::STR_STATE_OFF, StrId::STR_SEP_DOT, StrId::STR_SEP_BAR, StrId::STR_SEP_HEART,
+                          StrId::STR_SEP_STAR, StrId::STR_SEP_SPARKLE, StrId::STR_SEP_SQUIGGLE},
+                         "slotSeparator", StrId::STR_CAT_READER));
   emit(SettingInfo::Toggle(StrId::STR_PAGE_CLOCK, &CrossPointSettings::pageClock, "pageClock", StrId::STR_CAT_READER));
   emit(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
                          {StrId::STR_STATE_OFF, StrId::STR_RULED_DOTTED, StrId::STR_RULED_SOLID}, "ruledLines",
@@ -255,12 +287,13 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   emit(SettingInfo::Toggle(StrId::STR_MOVE_FINISHED_TO_READ, &CrossPointSettings::moveFinishedToReadFolder,
                            "moveFinishedToReadFolder", StrId::STR_CAT_SYSTEM));
 
-  // Reader footer mode: category-less, the bottom-middle tap steps it.
-  emit(SettingInfo::Value(StrId::STR_FOOTER, &CrossPointSettings::bookendsMode,
-                          {0, CrossPointSettings::BOOKENDS_MODES - 1, 1}, "bookendsMode"));
+  // Category-less marker for the 1.7.1 footer change (see fromJson).
+  emit(SettingInfo::Value(StrId::STR_FOOTER, &CrossPointSettings::footerSetting, {0, 1, 1}, "footerSetting"));
 
   // OPDS download options: category-less, so neither the device Settings
   // screen nor the web settings cards list them; both OPDS server screens do.
+  emit(SettingInfo::String(StrId::STR_WHATS_NEW, &SETTINGS.whatsNewSeen[0], sizeof(SETTINGS.whatsNewSeen),
+                           "whatsNewSeen"));
   emit(SettingInfo::String(StrId::STR_OPDS_DOWNLOAD_FOLDER, &SETTINGS.opdsDownloadFolder[0],
                            sizeof(SETTINGS.opdsDownloadFolder), "opdsDownloadFolder"));
   emit(SettingInfo::Enum(

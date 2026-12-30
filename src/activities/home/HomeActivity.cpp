@@ -1,3 +1,5 @@
+#include "BookshelfVersion.h"
+#include "activities/settings/WhatsNewActivity.h"
 #include "HomeActivity.h"
 
 #include <Bitmap.h>
@@ -293,6 +295,8 @@ void HomeActivity::onEnter() {
   Epub::grayThumbnails = shelfUi && SETTINGS.shelfTrueGreys &&
                          renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
   if (shelfUi) {
+    // Each book's file is looked up once while the shelves load.
+    const Epub::IdentityScope oneLookupPerBook;
     // Now Reading: the newest book not yet finished (a finished one, or one
     // moved to Read, steps aside).
     // Fics downloaded again keep their place; grown ones come back to Now Reading.
@@ -314,6 +318,7 @@ void HomeActivity::onEnter() {
     shelfUi->begin(hasContinueReading ? &recentBooks.front() : nullptr, hasPlugins);
     shelfUi->setUpdateNotice(updateNotice::available());
     loadShelfLibrary();
+    flushBookProgressMemo();
     requestUpdate();
     return;
   }
@@ -394,6 +399,18 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
+  // Once after an update: show what's new in this Bookshelf version.
+  if (!whatsNewChecked) {
+    whatsNewChecked = true;
+    if (strcmp(SETTINGS.whatsNewSeen, BOOKSHELF_VERSION) != 0) {
+      snprintf(SETTINGS.whatsNewSeen, sizeof(SETTINGS.whatsNewSeen), "%s", BOOKSHELF_VERSION);
+      SETTINGS.saveToFile();
+      if (auto activity = makeUniqueNoThrow<WhatsNewActivity>(renderer, mappedInput)) {
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+        return;
+      }
+    }
+  }
   if (shelfUi && fastSinceClean > 0 && !settleNext && !shelfUi->hasOverlay()) {
     const unsigned long idle = millis() - lastFastMs;
     if ((fastSinceClean >= 3 && idle > 3000) || idle > 60000) {

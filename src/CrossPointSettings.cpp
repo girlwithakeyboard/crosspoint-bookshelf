@@ -220,6 +220,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   const auto indentSpaces = doc["paragraphIndentSpaces"];
   const bool hasSavedWidth = indentSpaces.is<int>();
   const int savedWidth = hasSavedWidth ? indentSpaces.as<int>() : 0;
+  if (doc["footerSetting"].isNull() && !bookshelfFooters) bookendsMode = 0;
+  footerSetting = 1;
   paragraphIndentSpaces = migrateParagraphIndentSpaces(hasSavedWidth, savedWidth, extraParagraphSpacing != 0);
   if (!hasSavedWidth || savedWidth < 0 || savedWidth > 5) needsResave = true;
 

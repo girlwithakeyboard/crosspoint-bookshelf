@@ -27,6 +27,7 @@ class HomeActivity final : public Activity {
   unsigned long lastClockCheckMs = 0;
   bool hasOpdsServers = false;
   bool hasPlugins = false;
+  bool whatsNewChecked = false;
   // The home "library" slot (index 2) shows Plugins while the plugin system is
   // enabled, otherwise OPDS when a server is configured. NONE hides the slot.
   // NetworkModeSelectionActivity lists OPDS in exactly the other cases.

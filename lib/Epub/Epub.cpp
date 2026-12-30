@@ -1,5 +1,7 @@
 #include "Epub.h"
 
+#include <mutex>
+
 #include <FsHelpers.h>
 #include <GifImageLayout.h>
 #include <GifLimitedWriter.h>
@@ -26,15 +28,64 @@
 #include "Epub/parsers/TocNavParser.h"
 #include "Epub/parsers/TocNcxParser.h"
 
+namespace {
+struct Identity {
+  std::string path;
+  uint64_t size;
+  uint32_t mtime;
+};
+std::vector<Identity>& identityCache() {
+  static std::vector<Identity> cache;
+  return cache;
+}
+int identityScopeDepth = 0;
+// Home's render task can build Epub objects while the main loop holds a scope.
+std::mutex identityMutex;
+}  // namespace
+
+Epub::IdentityScope::IdentityScope() {
+  std::lock_guard<std::mutex> lock(identityMutex);
+  ++identityScopeDepth;
+}
+Epub::IdentityScope::~IdentityScope() {
+  std::lock_guard<std::mutex> lock(identityMutex);
+  if (--identityScopeDepth <= 0) {
+    identityScopeDepth = 0;
+    identityCache().clear();
+    identityCache().shrink_to_fit();
+  }
+}
+
 std::string Epub::makeCachePath(const std::string& filepath, const std::string& cacheDir,
                                 const std::string& identitySourcePath) {
   uint64_t fileSize = 0;
   uint32_t modificationTime = 0;
-  if (HalFile source = Storage.open(identitySourcePath.c_str())) {
-    fileSize = source.fileSize64();
-    modificationTime = source.modificationTime();
-  } else {
-    LOG_ERR("EBP", "Could not open book to identify cache: %s", identitySourcePath.c_str());
+  // Home builds several Epub objects for the same few books (progress, card,
+  // cover); each one opened the book just to read its size and date, and in a
+  // big folder every open walks the folder. While a screen holds an
+  // IdentityScope, each book is opened once; the memory is dropped when the
+  // scope ends, so a book replaced later is never mistaken for the old one.
+  bool known = false;
+  {
+    std::lock_guard<std::mutex> lock(identityMutex);
+    for (const auto& r : identityCache()) {
+      if (r.path == identitySourcePath) {
+        fileSize = r.size;
+        modificationTime = r.mtime;
+        known = true;
+        break;
+      }
+    }
+  }
+  if (!known) {
+    if (HalFile source = Storage.open(identitySourcePath.c_str())) {
+      fileSize = source.fileSize64();
+      modificationTime = source.modificationTime();
+      std::lock_guard<std::mutex> lock(identityMutex);
+      if (identityScopeDepth > 0) identityCache().push_back(Identity{identitySourcePath, fileSize, modificationTime});
+    } else {
+      LOG_ERR("EBP", "Could not open book to identify cache: %s", identitySourcePath.c_str());
+    }
   }
 
   return cacheDir + "/epub_" + std::to_string(std::hash<std::string>{}(filepath)) + "_" + std::to_string(fileSize) +

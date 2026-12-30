@@ -37,6 +37,8 @@ class EpubReaderActivity final : public ReaderActivity {
   int cachedSpineIndex = 0;
   int cachedChapterTotalPageCount = 0;
   std::optional<uint32_t> cachedVisibleTextOffset;
+  std::optional<uint32_t> layoutAnchor;  // see rememberCurrentContentOffset
+  int layoutAnchorSpine = -1;
   std::optional<uint32_t> currentPageVisibleOffset;
   std::optional<uint32_t> pendingOffsetJump;
   unsigned long lastPageTurnTime = 0UL;
@@ -55,6 +57,10 @@ class EpubReaderActivity final : public ReaderActivity {
   unsigned long lightMessageTime = 0;
   bool handleReaderGestures();
   void renderBookends(float bookProgress, float chapterFraction) const;
+  void bookendItemText(uint8_t item, char* out, size_t n, float bookProgress, float chapterFraction) const;
+  void renderBookendRow(bool top, uint8_t l, uint8_t c, uint8_t r, float bookProgress, float chapterFraction) const;
+  void renderBookendDecor(bool top, float bookProgress, float chapterFraction) const;
+  mutable std::vector<float> barTicks;  // chapter starts for the progress bar, once per book
   bool showBookmarkMessage = false;
   bool showDictionaryMessage = false;
   unsigned long dictionaryMessageTime = 0UL;

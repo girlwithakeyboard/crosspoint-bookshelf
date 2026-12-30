@@ -16,3 +16,7 @@ struct BookPosition {
   float chapterRead = 0;
 };
 bool loadBookPosition(const std::string& path, BookPosition& out);
+
+// Writes the progress memo to the card if it changed. Call when a screen that
+// reads many percentages has finished (Home after loading its shelves).
+void flushBookProgressMemo();

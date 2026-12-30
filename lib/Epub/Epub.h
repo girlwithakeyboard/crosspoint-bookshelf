@@ -70,6 +70,15 @@ class Epub {
   // Package text for a book preview: plain-text description (HTML removed,
   // capped), subjects (dc:subject, capped) and calibre rating in half stars
   // (0..10, -1 when absent). Reads only the OPF; nothing is cached.
+  // While one is alive, each book's size and date are read from the card once
+  // (see makeCachePath). Hold it only for a screen's loading, never across
+  // anything that can change files.
+  struct IdentityScope {
+    IdentityScope();
+    ~IdentityScope();
+    IdentityScope(const IdentityScope&) = delete;
+    IdentityScope& operator=(const IdentityScope&) = delete;
+  };
   struct Blurb {
     std::string description;
     std::vector<std::string> subjects;
