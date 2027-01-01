@@ -24,9 +24,9 @@ class UiAppHost {
   // One shared instantiation for every FUI screen (the largest of the sizes
   // the screens used to pick individually): FreeInkApp, Screen and Frame are
   // capacity-templated, so per-screen capacities each minted a fresh copy of
-  // that code in flash. The wider interaction buffer costs ~300 bytes of RAM
+  // that code in flash. The bookshelf needs the most: the A-Z jump has 27 letters. The wider interaction buffer costs a few hundred bytes of RAM
   // per live host, bounded by the activity stack depth.
-  using UiApp = freeink::ui::FreeInkApp<24, 6>;
+  using UiApp = freeink::ui::FreeInkApp<44, 6>;
   using UiScreen = UiApp::ScreenType;
 
   explicit UiAppHost(const GfxRenderer& renderer);

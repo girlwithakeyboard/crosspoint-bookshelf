@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <unordered_map>
+#include <unordered_set>
 #if !defined(SIMULATOR)
 #include <esp_heap_caps.h>
 #endif
@@ -33,6 +34,7 @@
 #include "util/BookVersions.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/BookLists.h"
 #include "util/BookProgress.h"
 #include <HalClock.h>
 #include "activities/settings/OtaUpdateActivity.h"
@@ -304,8 +306,11 @@ void HomeActivity::onEnter() {
     loadRecentBooks(6);
     {
       const auto readList = BookshelfHomeUi::loadReadList();
+      const auto again = bookLists::loadRereading();
       const auto open = std::find_if(recentBooks.begin(), recentBooks.end(), [&](const RecentBook& r) {
-        if (std::find(readList.begin(), readList.end(), r.path) != readList.end()) return false;
+        if (std::find(readList.begin(), readList.end(), r.path) != readList.end() &&
+            std::find(again.begin(), again.end(), r.path) == again.end())
+          return false;
         // A book opened by accident (no page turned) isn't "now reading".
         bool started = false;
         return loadBookProgress(r.path, &started) < 100 && started;
@@ -420,7 +425,7 @@ void HomeActivity::loop() {
   }
   // Home screen clock: redraw when the minute changes (checked every few seconds).
   if (shelfUi && SETTINGS.homeClock != 0 && !shelfUi->clockShown().empty() && !shelfUi->hasOverlay() &&
-      millis() - lastClockCheckMs > 5000) {
+      millis() - lastClockCheckMs > 5000 && !RenderLock::peek()) {
     lastClockCheckMs = millis();
     char now[16] = "";
     if (halClock.formatTime(now, sizeof(now), SETTINGS.clock12Hour(), SETTINGS.clockShowAmPm()) &&
@@ -870,7 +875,7 @@ void HomeActivity::loadShelfLibrary() {
     }
     if (!index.readTitle(record, book.title) && !index.readName(record, book.title)) continue;
     index.readAuthor(record, book.author);
-    if (book.author.size() > 48) book.author.resize(48);
+    cutUtf8(book.author, 48);
     if (ordinal < addedRank.size()) book.addedRank = addedRank[ordinal];
     if (index.ioFailed()) {
       // One unreadable record: skip that book, not the rest of the library.
@@ -878,7 +883,7 @@ void HomeActivity::loadShelfLibrary() {
       index.clearIoFailed();
       continue;
     }
-    if (book.title.size() > 64) book.title.resize(64);
+    cutUtf8(book.title, 64);
     book.fileSize = record.fileSize;
     // Folder label: the parent folder's name, "Books" for the card's root.
     const size_t slash = book.path.find_last_of('/');
@@ -891,30 +896,72 @@ void HomeActivity::loadShelfLibrary() {
       it = groups.end() - 1;
     }
     book.group = static_cast<uint16_t>(it - groups.begin());
-    book.recent = std::any_of(recents.begin(), recents.end(), [&](const RecentBook& r) { return r.path == book.path; });
     book.favourite = std::find(favourites.begin(), favourites.end(), book.path) != favourites.end();
     books.push_back(std::move(book));
   }
   loadSeriesInfo(books);
-  // Currently reading: opened recently and not finished. Progress is read for
-  // the newest few only, as each read opens the book's cache.
-  int16_t recentPos = 0;
-  for (const auto& r : recents) {
-    if (recentPos >= 40) break;
-    auto it = std::find_if(books.begin(), books.end(), [&](const BookshelfHomeUi::Book& b) { return b.path == r.path; });
-    if (it == books.end()) continue;
-    it->recentRank = recentPos++;
-    bool started = false;
-    const int percent = loadBookProgress(r.path, &started);
-    it->progress = static_cast<int8_t>(std::clamp(percent, -1, 100));
-    it->reading = percent < 100 && started;
+  std::unordered_map<std::string, size_t> byPath;
+  byPath.reserve(books.size());
+  for (size_t i = 0; i < books.size(); ++i) byPath.emplace(books[i].path, i);
+  // Every book opened so far, newest first. The recent ones have their progress
+  // read again (each read opens the book's cache); the rest can't have changed
+  // since they were last recent, so what was seen then still holds.
+  std::vector<bookLists::Opened> before;
+  bool existed = false;
+  const bool openedOk = bookLists::loadOpened(before, existed);
+  std::vector<bookLists::Opened> opened;
+  std::unordered_set<std::string> listed;
+  const auto look = [&](const std::string& path) {
+    bookLists::Opened e{path};
+    e.percent = std::clamp(loadBookProgress(path, &e.started), -1, 100);
+    opened.push_back(e);
+    listed.insert(path);
+  };
+  for (const auto& r : recents) look(r.path);
+  const size_t recentCount = opened.size();
+  for (const auto& e : before)
+    if (listed.insert(e.path).second) opened.push_back(e);
+  if (openedOk && !existed) {
+    // First time: books closed before this list was kept.
+    const auto known = bookVersions::knownPaths();
+    for (auto it = known.rbegin(); it != known.rend(); ++it)
+      if (!listed.count(*it) && byPath.count(*it)) {
+        look(*it);
+        if (opened.back().percent < 0) opened.pop_back();  // no saved place: put back to unopened since
+      }
   }
-  // Marked as read: finished, wherever the reading position is.
+  if (openedOk) {
+    const bool same = existed && before.size() == opened.size() &&
+                      std::equal(before.begin(), before.end(), opened.begin(), [](const auto& a, const auto& b) {
+                        return a.path == b.path && a.percent == b.percent && a.started == b.started;
+                      });
+    if (!same) bookLists::saveOpened(opened);
+  }
+  int16_t recentPos = 0;
+  for (size_t i = 0; i < opened.size(); ++i) {
+    const auto at = byPath.find(opened[i].path);
+    if (at == byPath.end()) continue;
+    auto& book = books[at->second];
+    book.recent = true;
+    // "Remove Read Books from Recents" keeps finished ones out of the order.
+    if (!(SETTINGS.removeReadBooksFromRecents && opened[i].percent >= 100 && i >= recentCount))
+      book.recentRank = recentPos++;
+    book.progress = static_cast<int8_t>(opened[i].percent);
+    book.inProgress = opened[i].percent < 100 && opened[i].started;
+    book.reading = book.inProgress && i < recentCount;  // only the latest stand face-out
+  }
+  // Marked as read: finished, wherever the reading position is, unless it is
+  // being read again.
+  const auto again = bookLists::loadRereading();
   for (const auto& path : BookshelfHomeUi::loadReadList()) {
-    auto it = std::find_if(books.begin(), books.end(), [&](const BookshelfHomeUi::Book& b) { return b.path == path; });
-    if (it == books.end()) continue;
-    it->progress = 100;
-    it->reading = false;
+    const auto at = byPath.find(path);
+    if (at == byPath.end()) continue;
+    auto& book = books[at->second];
+    book.finished = true;
+    if (book.inProgress && std::find(again.begin(), again.end(), path) != again.end()) continue;
+    book.progress = 100;
+    book.reading = false;
+    book.inProgress = false;
   }
   // The collection of the book opened last comes first; the rest by name.
   int firstGroup = -1;
@@ -1005,16 +1052,32 @@ void HomeActivity::renderShelf() {
 }
 
 bool HomeActivity::loopShelf() {
-  // The screen key's Back opens the current book, as on the other homes.
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && shelfUi->back()) {
-    requestUpdate();
-    return true;
+  BookshelfHomeUi::Result result;
+  {
+    // Taps change the same book lists the render task draws from, so they wait
+    // for a screen being drawn. With nothing pressed there is nothing to wait for.
+    int x = 0, y = 0;
+    const bool input = mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+                       mappedInput.wasReleased(MappedInputManager::Button::Up) ||
+                       mappedInput.wasReleased(MappedInputManager::Button::Down) ||
+                       mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None ||
+                       mappedInput.wasScreenTouchDown(x, y) || mappedInput.wasScreenTouchReleased() ||
+                       mappedInput.wasScreenLongPress(x, y);
+    RenderLock lock(input ? RenderLock::Mode::Blocking : RenderLock::Mode::Try);
+    if (!lock.ownsLock()) return true;
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+      // Back closes a menu or steps out of a collection; otherwise it opens the
+      // current book, as on the other homes.
+      if (shelfUi->back()) {
+        result.command = BookshelfHomeUi::Command::Redraw;
+      } else if (hasContinueReading && !recentBooks.empty()) {
+        result = BookshelfHomeUi::Result{BookshelfHomeUi::Command::OpenBook, recentBooks[0].path};
+      }
+    }
+    if (result.command == BookshelfHomeUi::Command::None) result = shelfUi->poll(mappedInput);
+    // An update needs the room the shelves take; Home is built again after it.
+    if (result.command == BookshelfHomeUi::Command::Update) shelfUi->releaseForUpdate();
   }
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading && !recentBooks.empty()) {
-    onRecentBookSelected(recentBooks[0].path);
-    return true;
-  }
-  const auto result = shelfUi->poll(mappedInput);
   switch (result.command) {
     case BookshelfHomeUi::Command::None:
       break;
@@ -1041,9 +1104,7 @@ bool HomeActivity::loopShelf() {
       break;
     case BookshelfHomeUi::Command::Update:
       startActivityForResult(std::make_unique<OtaUpdateActivity>(renderer, mappedInput), [this](const ActivityResult&) {
-        shelfUi->setUpdateNotice(updateNotice::available());
-        settleNext = true;
-        requestUpdate();
+        activityManager.goHome();
       });
       break;
     case BookshelfHomeUi::Command::EditText: {
@@ -1052,7 +1113,10 @@ bool HomeActivity::loopShelf() {
       if (!keyboard) break;
       startActivityForResult(std::move(keyboard), [this](const ActivityResult& r) {
         // Cancelled: nothing changes (the editor stays open where it was).
-        if (!r.isCancelled) shelfUi->applyText(std::get<KeyboardResult>(r.data).text);
+        if (!r.isCancelled) {
+          RenderLock lock(*this);
+          shelfUi->applyText(std::get<KeyboardResult>(r.data).text);
+        }
         settleNext = true;
         requestUpdate();
       });

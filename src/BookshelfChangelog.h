@@ -9,6 +9,16 @@ struct ChangelogEntry {
 };
 
 inline constexpr ChangelogEntry kBookshelfChangelog[] = {
+    {"1.8", "Fonts per book", "Tap T, then turn on Just this book."},
+    {nullptr, "Light swipes", "Slide up or down the page edges."},
+    {nullptr, "Tap zones", "Choose what tapping the page does."},
+    {nullptr, "Faster page turns", "The next page is ready sooner."},
+    {nullptr, "Emojis as text", "Missing emojis show as :) and <3."},
+    {nullptr, "Stacked calendar", "See every book you read in a day."},
+    {nullptr, "Read again", "On the end screen and in the book menu."},
+    {nullptr, "Safer lists", "Long finished and favourite lists are kept."},
+    {nullptr, "Easier updates", "Wi-Fi updates try again by themselves."},
+    {nullptr, "Lots of bug fixes", "Missing dashes, collections, tabs, titles."},
     {"1.7.1", "Footer fixes", "Stays on screen, keeps your page."},
     {nullptr, "Footer setting", "Pick your footer in Settings, Reader."},
     {"1.7", "What's New", "Find it again in Settings, System."},

@@ -32,6 +32,11 @@ class OtaUpdateActivity : public Activity {
 
   void onWifiSelectionComplete(bool success);
   void runUpdateInstall();
+  // After a failed try: waits, and joins the Wi-Fi again if it dropped. False
+  // when another try would not help.
+  bool readyToRetry(OtaUpdater::OtaUpdaterError error, int attempt);
+  const char* reasonFor(OtaUpdater::OtaUpdaterError error) const;
+  bool retrying = false;
 
  public:
   explicit OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

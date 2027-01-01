@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "BookLists.h"
 #include "RecentBooksStore.h"
 #include "components/BookshelfHomeUi.h"
 
@@ -37,10 +38,13 @@ std::vector<std::string> splitTabs(const std::string& line) {
   return parts;
 }
 
+bool readable = true;  // false: the list exists but could not be read, so it is not saved over
+
 std::vector<Entry> load() {
   std::vector<Entry> list;
   std::string text;
-  if (!Storage.exists(PATH) || !Storage.readFileToString("VER", PATH, 64 * 1024, text)) return list;
+  readable = bookLists::readWhole(PATH, text);
+  if (!readable) return list;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -54,7 +58,8 @@ std::vector<Entry> load() {
 }
 
 void save(const std::vector<Entry>& list) {
-  String text;
+  if (!readable) return;
+  std::string text;
   for (const auto& e : list) {
     char nums[32];
     snprintf(nums, sizeof(nums), "\t%d\t%d\t%d\n", e.spineCount, e.finished ? 1 : 0, e.newChapters ? 1 : 0);
@@ -63,8 +68,7 @@ void save(const std::vector<Entry>& list) {
     text += e.cache.c_str();
     text += nums;
   }
-  Storage.ensureDirectoryExists("/.crosspoint");
-  Storage.writeFile(PATH, text);
+  bookLists::writeWhole(PATH, text);
 }
 
 // The size part of a cache folder name: ".../epub_<hash>_<size>_<mtime>".
@@ -80,7 +84,7 @@ std::vector<std::string> readSpine(const std::string& cache) {
   std::vector<std::string> hrefs;
   std::string text;
   const std::string file = cache + "/spine.txt";
-  if (!Storage.exists(file.c_str()) || !Storage.readFileToString("VER", file.c_str(), 32 * 1024, text)) return hrefs;
+  if (!Storage.exists(file.c_str()) || !Storage.readFileToString("VER", file.c_str(), 256 * 1024, text)) return hrefs;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -165,6 +169,27 @@ std::vector<std::string> carryOver() {
     }
     const auto readList = BookshelfHomeUi::loadReadList();
     if (e.finished || std::find(readList.begin(), readList.end(), e.path) != readList.end()) {
+      // Only one that gained chapters is news. A finished book copied over again
+      // (a new cover or tags from calibre) keeps its tick and its place.
+      auto copy = makeUniqueNoThrow<Epub>(e.path, "/.crosspoint");
+      if (!copy || !copy->load(true, true)) continue;  // unreadable now: look again next time
+      if (copy->getSpineItemsCount() <= e.spineCount) {
+        if (size >= 4) {
+          // The end stays the end, also when the copy has fewer files.
+          const int count = copy->getSpineItemsCount();
+          if ((data[0] | (data[1] << 8)) >= e.spineCount) {
+            data[0] = static_cast<uint8_t>(count & 0xFF);
+            data[1] = static_cast<uint8_t>(count >> 8);
+          }
+          copy->setupCacheDir();
+          writeBytes(newProgress, data, 4);
+        }
+        e.cache = cache;
+        e.spineCount = copy->getSpineItemsCount();
+        changed = true;
+        continue;
+      }
+      copy.reset();
       // A finished fic that grew: back to Now Reading, opening at what is new.
       e.newChapters = true;
       changed = true;
@@ -206,6 +231,12 @@ std::vector<std::string> carryOver() {
   }
   if (changed) save(list);
   return grown;
+}
+
+std::vector<std::string> knownPaths() {
+  std::vector<std::string> paths;
+  for (const auto& e : load()) paths.push_back(e.path);
+  return paths;
 }
 
 bool hasNewChapters(const std::string& path) {

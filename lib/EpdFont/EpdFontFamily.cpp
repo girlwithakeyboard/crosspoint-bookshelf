@@ -38,7 +38,13 @@ bool EpdFontFamily::hasCodepoint(const uint32_t cp, const Style style) const {
   return getFont(style)->hasCodepoint(cp) || (glyphFallback && fallbackFont(style)->hasCodepoint(cp));
 }
 
-int8_t EpdFontFamily::getKerning(const uint32_t leftCp, const uint32_t rightCp, const Style style) const {
+uint32_t EpdFontFamily::ownDash(const uint32_t cp, const Style style) const {
+  return glyphFallback ? getFont(style)->ownDash(cp, fallbackFont(style), omitMissingGlyphs) : cp;
+}
+
+int8_t EpdFontFamily::getKerning(uint32_t leftCp, uint32_t rightCp, const Style style) const {
+  leftCp = ownDash(leftCp, style);
+  rightCp = ownDash(rightCp, style);
   const auto* font = glyphFont(leftCp, style);
   return font && font == glyphFont(rightCp, style) ? font->getKerning(leftCp, rightCp) : 0;
 }
@@ -74,8 +80,9 @@ const EpdGlyph* EpdFontFamily::getGlyphMetrics(const uint32_t cp, EpdGlyph& scra
   return lookup(cp, scratch, style, source, true);
 }
 
-const EpdGlyph* EpdFontFamily::lookup(const uint32_t cp, EpdGlyph& scratch, const Style style,
+const EpdGlyph* EpdFontFamily::lookup(uint32_t cp, EpdGlyph& scratch, const Style style,
                                       GlyphBitmapSource* source, bool allowSolid) const {
+  cp = ownDash(cp, style);
   const auto read = [&](const EpdFont* font) -> const EpdGlyph* {
     if (source) source->font = font ? font->data : nullptr;
     if (!font) return nullptr;

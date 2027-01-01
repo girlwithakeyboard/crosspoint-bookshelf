@@ -21,6 +21,8 @@ void noteClosed(const Epub& epub, bool finished);
 // whose file changed; returns the paths of finished books that gained chapters.
 std::vector<std::string> carryOver();
 // True while a book that gained chapters has not been opened since.
+// Every book closed since versions were first noted, oldest first.
+std::vector<std::string> knownPaths();
 bool hasNewChapters(const std::string& path);
 // The reader opened the book: when it gained chapters, the first new chapter
 // (spine index) and how many there are. Clears the mark. False otherwise.

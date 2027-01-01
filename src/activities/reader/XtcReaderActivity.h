@@ -43,6 +43,7 @@ class XtcReaderActivity final : public ReaderActivity {
   bool skipPages(int amount) override;
   bool isAtEndOfBook() const override;
   void onReturnFromEndOfBook() override;
+  void onReadAgain() override;
 
   ScreenshotInfo getScreenshotInfo() const override;
 };

@@ -10,7 +10,43 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/HttpDownloader.h"
 #include "network/OtaUpdater.h"
+
+namespace {
+constexpr int MAX_TRIES = 3;
+}
+
+bool OtaUpdateActivity::readyToRetry(const OtaUpdater::OtaUpdaterError error, const int attempt) {
+  if (error != OtaUpdater::HTTP_ERROR || attempt + 1 >= MAX_TRIES) return false;
+  const int status = HttpDownloader::lastStatus();
+  if (status == 403 || status == 429) return false;  // asked too often: more tries make it worse
+  LOG_INF("OTA", "Try %d failed (status %d), trying again", attempt + 1, status);
+  delay(1500);
+#ifndef SIMULATOR
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.reconnect();
+    for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; ++i) delay(250);
+  }
+#endif
+  return true;
+}
+
+const char* OtaUpdateActivity::reasonFor(const OtaUpdater::OtaUpdaterError error) const {
+  const int status = HttpDownloader::lastStatus();
+  switch (error) {
+    case OtaUpdater::WRONG_DEVICE_ERROR:
+      return tr(STR_FIRMWARE_WRONG_DEVICE);
+    case OtaUpdater::OOM_ERROR:
+      return tr(STR_UPDATE_NO_MEMORY);
+    case OtaUpdater::HTTP_ERROR:
+      return status == 403 || status == 429 ? tr(STR_UPDATE_BUSY) : tr(STR_UPDATE_NO_CONNECTION);
+    case OtaUpdater::INTERNAL_UPDATE_ERROR:
+      return tr(STR_UPDATE_WRITE_FAILED);
+    default:
+      return nullptr;
+  }
+}
 
 void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   if (!success) {
@@ -27,7 +63,8 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   }
   requestUpdateAndWait();
 
-  const auto res = updater.checkForUpdate();
+  auto res = updater.checkForUpdate();
+  for (int attempt = 0; readyToRetry(res, attempt); ++attempt) res = updater.checkForUpdate();
   // NO_UPDATE here means the release carries no firmware asset for this board
   // (expected until per-board assets are published) — not a failure.
   if (res == OtaUpdater::NO_UPDATE) {
@@ -42,8 +79,10 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     LOG_DBG("OTA", "Update check failed: %d", res);
     {
       RenderLock lock(*this);
+      failedDetail = reasonFor(res);
       state = FAILED;
     }
+    requestUpdate();
     return;
   }
 
@@ -135,7 +174,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
 
     if (confirmPopup.processRender(renderer, mappedInput)) return;
   } else if (state == UPDATE_IN_PROGRESS) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATING));
+    renderer.drawCenteredText(UI_10_FONT_ID, top, retrying ? tr(STR_UPDATE_RETRYING) : tr(STR_UPDATING));
 
     int y = top + height + metrics.verticalSpacing;
     GUI.drawProgressBar(
@@ -157,7 +196,10 @@ void OtaUpdateActivity::render(RenderLock&&) {
   } else if (state == FAILED) {
     renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_FAILED), true, EpdFontFamily::BOLD);
     if (failedDetail != nullptr) {
-      renderer.drawCenteredText(UI_10_FONT_ID, top + height + metrics.verticalSpacing, failedDetail);
+      const int detailY = top + height + metrics.verticalSpacing;
+      UITheme::drawCenteredWrappedText(
+          renderer, Rect{metrics.contentSidePadding, detailY, pageWidth - metrics.contentSidePadding * 2, height * 4},
+          UI_10_FONT_ID, failedDetail, 4, true, EpdFontFamily::REGULAR, UITheme::TextVerticalAlignment::TOP);
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -180,7 +222,8 @@ void OtaUpdateActivity::runUpdateInstall() {
     state = UPDATE_IN_PROGRESS;
   }
   requestUpdateAndWait();
-  const auto res = updater.installUpdate(
+  const auto install = [this] {
+    return updater.installUpdate(
       [](void* ctx) {
         // immediate=true notifies the render task directly. The default deferred path only
         // sets a flag consumed at the end of ActivityManager::loop(), which never runs while
@@ -188,12 +231,23 @@ void OtaUpdateActivity::runUpdateInstall() {
         static_cast<OtaUpdateActivity*>(ctx)->requestUpdate(true);
       },
       this);
+  };
+  auto res = install();
+  for (int attempt = 0; readyToRetry(res, attempt); ++attempt) {
+    {
+      RenderLock lock(*this);
+      retrying = true;
+      lastUpdaterPercentage = UNINITIALIZED_PERCENTAGE;
+    }
+    requestUpdateAndWait();
+    res = install();
+  }
 
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update failed: %d", res);
     {
       RenderLock lock(*this);
-      failedDetail = res == OtaUpdater::WRONG_DEVICE_ERROR ? tr(STR_FIRMWARE_WRONG_DEVICE) : nullptr;
+      failedDetail = reasonFor(res);
       state = FAILED;
     }
     requestUpdate();

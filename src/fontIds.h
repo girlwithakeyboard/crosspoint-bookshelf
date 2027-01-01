@@ -9,6 +9,7 @@
 #define UI_12_FONT_ID (1831230762)
 #define SMALL_FONT_ID (-1769521860)
 // EB Garamond, used by the Bookshelf home (spines, Now Reading card).
+#define TINY_FONT_ID (1702002007)  // Ubuntu Sans 7: three books in a calendar day
 #define EBG_9_FONT_ID (1702001009)
 #define EBG_11_FONT_ID (1702001011)
 #define EBG_14_FONT_ID (1702001014)

@@ -77,6 +77,7 @@ void ReaderActivity::onEnter() {
     APP_STATE.saveToFile();
   }
 
+  applyBookText();
   {
     RenderLock lock;
     sdFontSystem.ensureLoaded(renderer);
@@ -184,6 +185,34 @@ bool ReaderActivity::handleBackNavigation() {
                                            {this, [](void* ctx) { static_cast<ReaderActivity*>(ctx)->onGoHome(); }});
 }
 
+bool ReaderActivity::handleTapZone(const bool rtlBook) {
+  const auto action = ReaderUtils::tappedZoneAction(renderer, mappedInput, rtlBook);
+  if (action == tap_zones::Action::None || action == tap_zones::Action::Prev || action == tap_zones::Action::Next ||
+      action == tap_zones::Action::Menu) {
+    return false;
+  }
+  return onTapZoneAction(action);
+}
+
+bool ReaderActivity::onTapZoneAction(const tap_zones::Action action) {
+  switch (action) {
+    case tap_zones::Action::Back:
+      haptic_feedback::touchAction();
+      if (SETTINGS.backShortToFileBrowser) {
+        activityManager.goToFileBrowser(bookPath);
+      } else {
+        onGoHome();
+      }
+      return true;
+    case tap_zones::Action::FullRefresh:
+      haptic_feedback::touchAction();
+      handleForcedRefresh();
+      return true;
+    default:
+      return false;
+  }
+}
+
 void ReaderActivity::clearEndOfBookOptionsIfNeeded() {
   if (isAtEndOfBook() || !endOfBookOptionsReady.load(std::memory_order_acquire)) return;
 
@@ -211,6 +240,10 @@ bool ReaderActivity::handleEndOfBookMenu(const bool suppressConfirmRelease) {
       return true;
     case EndOfBookOptions::Action::LastPage:
       onReturnFromEndOfBook();
+      requestUpdate();
+      return true;
+    case EndOfBookOptions::Action::ReadAgain:
+      onReadAgain();
       requestUpdate();
       return true;
     case EndOfBookOptions::Action::Redraw:
@@ -242,6 +275,7 @@ void ReaderActivity::loop() {
   rememberBookOnceRendered();
   clearEndOfBookOptionsIfNeeded();
   if (handleEndOfBookMenu()) return;
+  if (!isAtEndOfBook() && handleTapZone()) return;
   if (handleFormatInput()) return;
   if (handleBackNavigation()) return;
 

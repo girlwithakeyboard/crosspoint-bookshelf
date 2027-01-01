@@ -26,10 +26,13 @@
 #include "fontIds.h"
 #include "icons/book.h"
 #include "icons/search32.h"
+#include "util/BookLists.h"
 #include "util/BookProgress.h"
 #include "util/ReadingSpeed.h"
 #include "util/ReadHistory.h"
 #include "util/BookVersions.h"
+#include <FsHelpers.h>
+#include <Xtc.h>
 #include <HalClock.h>
 #include <HalStorage.h>
 
@@ -325,6 +328,22 @@ void BookshelfHomeUi::setLibrary(std::vector<Book> library, std::vector<std::str
   std::sort(recentOrder.begin(), recentOrder.end(),
             [&](int a, int b) { return books[a].recentRank < books[b].recentRank; });
   selectTab(activeTab);
+}
+
+void BookshelfHomeUi::releaseForUpdate() {
+  closeRouting();
+  endSelecting();
+  closeOverlay();
+  std::vector<Book>().swap(books);
+  std::vector<int>().swap(shelfList);
+  std::vector<int>().swap(recentOrder);
+  std::vector<UserCollection>().swap(collections);
+  collectionsReadable = false;  // emptied, not edited: nothing may save it
+  pageStarts.clear();
+  pageFaceOut.clear();
+  slotBook.fill(-1);
+  for (auto& row : rows) row.items.clear();
+  layoutWidth = layoutHeight = 0;
 }
 
 void BookshelfHomeUi::onAction(const fui::ActionEvent& event, void* user) {
@@ -759,8 +778,7 @@ void BookshelfHomeUi::drawTabs(UiScreen& screen, const fui::Rect r) {
     std::string& x = labels[widest];
     const bool hasDots = x.size() >= 3 && x.compare(x.size() - 3, 3, "\xE2\x80\xA6") == 0;
     if (hasDots) x.resize(x.size() - 3);
-    x.pop_back();
-    while (!x.empty() && (static_cast<uint8_t>(x.back()) & 0xC0) == 0x80) x.pop_back();
+    popUtf8(x);
     x += "\xE2\x80\xA6";
   }
   std::vector<int> cells(n + 2);
@@ -857,7 +875,7 @@ void BookshelfHomeUi::drawSpine(UiScreen& screen, const Item& item, const int16_
     renderer.fillRect(x + 3, base - 10, w - 6, 1, false);
   }
   int textBottom = base - (shade == 2 ? 17 : shade == 4 ? 16 : 6);
-  if (book.progress >= 100) {
+  if (book.finished || book.progress >= 100) {
     // Read: a tick in a small circle near the foot of the spine.
     // Dark bindings get a white circle with a black tick, no label behind it;
     // light ones keep a black circle with a white tick on a white label.
@@ -904,7 +922,7 @@ void BookshelfHomeUi::drawFaceOut(UiScreen& screen, const Item& item, const int1
   renderer.fillRect(cover.right(), cover.y + 4, 4, cover.height - 4, true);
   renderer.fillRect(cover.x, cover.y, cover.width, cover.height, false);
   paintCover(cover, item.slot);
-  if (books[item.book].progress >= 100) drawReadBadge(cover.x + 13, cover.bottom() - 13);
+  if (books[item.book].finished || books[item.book].progress >= 100) drawReadBadge(cover.x + 13, cover.bottom() - 13);
   if (books[item.book].favourite) {
     // Star badge in the top corner.
     const int cx = cover.right() - 13;
@@ -1100,7 +1118,9 @@ void BookshelfHomeUi::drawPager(UiScreen& screen, const fui::Rect r) {
   const int pages = viewPageCount();
   if (view != View::Shelves) {
     if (view == View::Collection && openGroup >= 0 && openGroup < static_cast<int>(groups.size())) {
-      snprintf(label, sizeof(label), "%.24s \xC2\xB7 %d %s %d", groups[openGroup].c_str(), current + 1, tr(STR_SHELF_OF),
+      std::string shortName = groups[openGroup];
+      cutUtf8(shortName, 24);
+      snprintf(label, sizeof(label), "%s \xC2\xB7 %d %s %d", shortName.c_str(), current + 1, tr(STR_SHELF_OF),
                std::max(1, pages));
     } else {
       snprintf(label, sizeof(label), "%s %d %s %d", tr(STR_SHELF_PAGE), current + 1, tr(STR_SHELF_OF), std::max(1, pages));
@@ -1315,18 +1335,7 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
           break;
         }
         if (value == 1) {
-          menuOpen = false;
-          bookMenu = -1;
-          infoOpen = false;
-          info.reset();
-          if (pick != Pick::None) {
-            // Outside the picker: back to the tab editor (or just close).
-            pick = Pick::None;
-          } else {
-            tabEdit = -1;
-          }
-          groupMenu = -1;
-          letterOpen = false;
+          closeOverlay();
         } else {
           menuOpen = !menuOpen;
         }
@@ -1334,6 +1343,7 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
         break;
       case MENU_ITEM:
         if (value == 57) break;  // a tap on an open card's empty space: nothing
+        if (value != 58) resetArmed = false;
         if (value >= 150 && value < 150 + 27 && letterOpen) {
           letterOpen = false;
           jumpToLetter(value - 150);
@@ -1423,7 +1433,13 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
           result.command = Command::Redraw;
           break;
         }
-        if (value == 58 && tabEdit >= 0) {  // reset every tab
+        if (value == 58 && tabEdit >= 0) {  // reset every tab, on the second tap
+          if (!resetArmed) {
+            resetArmed = true;
+            result.command = Command::Redraw;
+            break;
+          }
+          resetArmed = false;
           tabs = defaultTabs();
           tabEdit = -1;
           selectTab(1);
@@ -1484,6 +1500,10 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
             bookMenu = -1;
             markFinished(b, books[b].progress < 100);
             result.command = Command::Redraw;
+          } else if (value == 18) {
+            bookMenu = -1;
+            startAgain(b);
+            result = Result{Command::OpenBook, books[b].path};
           } else if (value == 14) {
             bookMenu = -1;
             markUnopened(b);
@@ -1506,6 +1526,8 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
               paths.erase(std::remove(paths.begin(), paths.end(), books[b].path), paths.end());
               saveCollections();
               rebuildShelfList();
+              coversDirty = true;
+              coverCache.invalidate();
             }
             result.command = Command::Redraw;
           } else if (value == 13) {
@@ -1530,15 +1552,7 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
         }
         if (value >= 30 && value < 40) {
           if (value == 30 || value == 31) {
-            calMonth += value == 30 ? -1 : 1;
-            if (calMonth < 1) {
-              calMonth = 12;
-              --calYear;
-            } else if (calMonth > 12) {
-              calMonth = 1;
-              ++calYear;
-            }
-            loadCalendar();
+            stepMonth(value == 30 ? -1 : 1);
             result.command = Command::Redraw;
           } else if (value == 32) {
             calendarOpen = false;
@@ -1599,6 +1613,17 @@ BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
 
   // Swipe sideways or use the page buttons to move along the shelves.
   const auto swipe = input.wasSwipe();
+  if (overlayOpen()) {
+    // Nothing behind an open menu moves; in the calendar they change the month.
+    const int step = swipe == MappedInputManager::SwipeDir::Left || input.wasReleased(MappedInputManager::Button::Down) ? 1
+                     : swipe == MappedInputManager::SwipeDir::Right || input.wasReleased(MappedInputManager::Button::Up) ? -1
+                                                                                                                        : 0;
+    if (step != 0 && calendarOpen && calDay == 0) {
+      stepMonth(step);
+      result.command = Command::Redraw;
+    }
+    return result;
+  }
   if (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right) {
     const int before = viewPage();
     pageBy(swipe == MappedInputManager::SwipeDir::Left ? 1 : -1);
@@ -1651,7 +1676,55 @@ BookshelfHomeUi::Result BookshelfHomeUi::gridTap(const int cell, const bool hold
   return result;
 }
 
+void BookshelfHomeUi::closeOverlay() {
+  resetArmed = false;
+  menuOpen = false;
+  bookMenu = -1;
+  infoOpen = false;
+  info.reset();
+  if (pick != Pick::None) {
+    // Outside the picker: back to the tab editor (or just close).
+    pick = Pick::None;
+  } else {
+    tabEdit = -1;
+  }
+  groupMenu = -1;
+  letterOpen = false;
+}
+
+void BookshelfHomeUi::stepMonth(const int delta) {
+  calMonth += delta;
+  if (calMonth < 1) {
+    calMonth = 12;
+    --calYear;
+  } else if (calMonth > 12) {
+    calMonth = 1;
+    ++calYear;
+  }
+  loadCalendar();
+}
+
 bool BookshelfHomeUi::back() {
+  // Back closes what is open before anything else.
+  if (calendarOpen) {
+    if (calDay != 0) {
+      calDay = 0;
+      dayBooks.clear();
+      daySessions.clear();
+    } else {
+      calendarOpen = false;
+      calDays.clear();
+    }
+    return true;
+  }
+  if (overlayOpen()) {
+    closeOverlay();
+    return true;
+  }
+  if (selecting) {
+    endSelecting();
+    return true;
+  }
   if (previewing) {
     endPreview();
     return true;
@@ -1779,7 +1852,7 @@ void BookshelfHomeUi::drawGridBook(UiScreen& screen, const fui::Rect cover, cons
   paintCover(cover, slot);
   if (view == View::Collection) drawSeriesBadge(screen, cover, book);
   if (hasHero && book.path == hero.path) renderer.drawRect(cover.x - 3, cover.y - 3, cover.width + 6, cover.height + 6, 3, true);
-  if (book.progress >= 100) {
+  if (book.finished || book.progress >= 100) {
     drawReadBadge(cover.x + 13, cover.bottom() - 13);
   } else if (book.progress >= 0) {
     // Progress across the foot of the cover.
@@ -1832,6 +1905,11 @@ void BookshelfHomeUi::drawGridStack(UiScreen& screen, const fui::Rect cover, con
 }
 
 void BookshelfHomeUi::drawGrid(UiScreen& screen, const fui::Rect r) {
+  // The last book of a page can leave (no longer a favourite, say).
+  if (const int lastPage = viewPageCount() - 1; gridPage > lastPage) {
+    gridPage = lastPage;
+    coversDirty = true;
+  }
   if (view != View::Collection && tab().look == Look::List) {
     drawList(screen, r);
     return;
@@ -1886,8 +1964,7 @@ void BookshelfHomeUi::drawGrid(UiScreen& screen, const fui::Rect r) {
     };
     if (!fits(fit)) {
       while (!fit.empty() && !fits(fit + "\xE2\x80\xA6")) {
-        fit.pop_back();
-        while (!fit.empty() && (static_cast<uint8_t>(fit.back()) & 0xC0) == 0x80) fit.pop_back();
+        popUtf8(fit);
       }
       fit += "\xE2\x80\xA6";
     }
@@ -1919,6 +1996,7 @@ void BookshelfHomeUi::drawBookMenu(UiScreen& screen, const fui::Rect screenRect)
       {tr(STR_BOOK_INFO), 13}};
   // "Mark as unopened" only for a book that's been opened and isn't finished.
   if (book.recentRank >= 0 && book.progress < 100) items.push_back({tr(STR_BOOK_MARK_UNOPENED), 14});
+  if (book.progress >= 100) items.insert(items.begin() + 1, {tr(STR_EOB_READ_AGAIN), 18});
   items.push_back({tr(STR_ADD_TO_COLLECTION), 15});
   items.push_back({tr(STR_SELECT_BOOKS), 17});
   if (shownCollection() >= 0) items.push_back({tr(STR_REMOVE_FROM_COLLECTION), 16});
@@ -2041,10 +2119,24 @@ void BookshelfHomeUi::drawBookInfo(UiScreen& screen, const fui::Rect area) {
 
 void BookshelfHomeUi::markFinished(const int b, const bool finished) {
   Book& book = books[b];
-  auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-  if (!epub) return;
-  const std::string progressPath = epub->getCachePath() + "/progress.bin";
-  if (finished) {
+  const bool isXtc = FsHelpers::hasXtcExtension(book.path);
+  auto epub = isXtc ? nullptr : makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
+  auto xtc = isXtc ? makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint") : nullptr;
+  if (!epub && !xtc) return;
+  const std::string progressPath = (xtc ? xtc->getCachePath() : epub->getCachePath()) + "/progress.bin";
+  if (finished && xtc) {
+    if (!xtc->load()) return;
+    xtc->setupCacheDir();
+    const uint32_t pages = xtc->getPageCount();
+    const uint8_t data[4] = {static_cast<uint8_t>(pages), static_cast<uint8_t>(pages >> 8),
+                             static_cast<uint8_t>(pages >> 16), static_cast<uint8_t>(pages >> 24)};
+    HalFile file;
+    if (Storage.openFileForWrite("HOME", progressPath, file)) {
+      file.write(data, sizeof(data));
+      file.close();
+    }
+    noteFinishedInRecent(b);
+  } else if (finished) {
     // The position the reader saves past the last chapter: the book is done.
     if (!epub->load(true, true)) {
       LOG_ERR("HOME", "Cannot open book to mark finished");
@@ -2058,16 +2150,12 @@ void BookshelfHomeUi::markFinished(const int b, const bool finished) {
       file.write(data, sizeof(data));
       file.close();
     }
-    if (book.recentRank < 0) {
-      RECENT_BOOKS.addBook(book.path, book.title, "", "");
-      for (auto& other : books)
-        if (other.recentRank >= 0) ++other.recentRank;
-      book.recentRank = 0;
-    }
-    book.progress = 100;
+    noteFinishedInRecent(b);
   } else {
     if (Storage.exists(progressPath.c_str())) Storage.remove(progressPath.c_str());
     RECENT_BOOKS.removeByPath(book.path);
+    bookLists::forgetOpened(book.path);
+    book.recent = false;
     const int rank = book.recentRank;
     if (rank >= 0)
       for (auto& other : books)
@@ -2076,10 +2164,41 @@ void BookshelfHomeUi::markFinished(const int b, const bool finished) {
     book.progress = -1;
   }
   book.reading = false;
+  book.inProgress = false;
+  book.finished = finished;
   setRead(book.path, finished);
   if (finished) readHistory::recordFinish(book.path);
-  if (hasHero && hero.path == book.path) progress = book.progress;
+  if (hasHero && hero.path == book.path) {
+    progress = book.progress;
+    minutesLeft = chapterMinutesLeft = -1;  // finished or not started: no time left to show
+  }
   afterBookChange();
+}
+
+void BookshelfHomeUi::noteFinishedInRecent(const int b) {
+  Book& book = books[b];
+  if (book.recentRank < 0) {
+    RECENT_BOOKS.addBook(book.path, book.title, "", "");
+    for (auto& other : books)
+      if (other.recentRank >= 0) ++other.recentRank;
+    book.recentRank = 0;
+  }
+  book.recent = true;
+  book.progress = 100;
+}
+
+// From the beginning again: the saved place goes, the finished tick stays.
+void BookshelfHomeUi::startAgain(const int b) {
+  const std::string& path = books[b].path;
+  std::string cache;
+  if (FsHelpers::hasXtcExtension(path)) {
+    if (auto xtc = makeUniqueNoThrow<Xtc>(path, "/.crosspoint")) cache = xtc->getCachePath();
+  } else if (auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint")) {
+    cache = epub->getCachePath();
+  }
+  const std::string saved = cache + "/progress.bin";
+  if (!cache.empty() && Storage.exists(saved.c_str())) Storage.remove(saved.c_str());
+  bookLists::setRereading(path, true);
 }
 
 void BookshelfHomeUi::markUnopened(const int b) {
@@ -2156,6 +2275,20 @@ void BookshelfHomeUi::openCalendar() {
   loadCalendar();
 }
 
+// A book's title from its logged path: by path, else by file name (a book that
+// has moved), else the file name itself.
+std::string BookshelfHomeUi::titleForPath(const std::string& path) const {
+  for (const auto& b : books)
+    if (b.path == path) return b.title;
+  const size_t slash = path.find_last_of('/');
+  const std::string file = slash == std::string::npos ? "/" + path : path.substr(slash);
+  for (const auto& b : books)
+    if (b.path.size() >= file.size() && b.path.compare(b.path.size() - file.size(), file.size(), file) == 0)
+      return b.title;
+  const size_t dot = file.find_last_of('.');
+  return file.substr(1, dot == std::string::npos || dot == 0 ? std::string::npos : dot - 1);
+}
+
 void BookshelfHomeUi::loadCalendar() {
   calDays.assign(31, CalendarDay{});
   calMonthSeconds = 0;
@@ -2163,9 +2296,9 @@ void BookshelfHomeUi::loadCalendar() {
   calStreak = 0;
   std::string text;
   if (!Storage.exists(readingSpeed::LOG_PATH) ||
-      !Storage.readFileToString("HOME", readingSpeed::LOG_PATH, 512 * 1024, text))
+      !Storage.readFileToString("HOME", readingSpeed::LOG_PATH, 2 * 1024 * 1024, text))
     return;
-  std::vector<long> readDays;
+  std::vector<std::pair<long, uint32_t>> dayTotals;  // day number, seconds read
   const uint32_t monthKey = static_cast<uint32_t>(calYear * 100 + calMonth);
   size_t start = 0;
   while (start < text.size()) {
@@ -2178,23 +2311,22 @@ void BookshelfHomeUi::loadCalendar() {
     if (t2 == std::string::npos) continue;
     const uint32_t ymd = static_cast<uint32_t>(strtoul(line.c_str(), nullptr, 10));
     const uint32_t secs = static_cast<uint32_t>(strtoul(line.c_str() + t1 + 1, nullptr, 10));
-    if (ymd < 20000101 || secs == 0) continue;
+    if (ymd < 20000101 || secs == 0 || ymd % 100 < 1 || ymd % 100 > 31 || ymd / 100 % 100 < 1 || ymd / 100 % 100 > 12)
+      continue;
     const long di = dayIndex(ymd);
-    if (std::find(readDays.begin(), readDays.end(), di) == readDays.end()) readDays.push_back(di);
+    // Newest last in the log, so a day's earlier sessions are near the end.
+    auto total = std::find_if(dayTotals.rbegin(), dayTotals.rend(), [&](const auto& p) { return p.first == di; });
+    if (total == dayTotals.rend()) {
+      dayTotals.push_back({di, secs});
+    } else {
+      total->second += secs;
+    }
     if (ymd / 100 != monthKey) continue;
     CalendarDay& day = calDays[ymd % 100 - 1];
     day.seconds += secs;
     calMonthSeconds += secs;
-    const std::string path = line.substr(t2 + 1);
-    std::string title;
-    for (const auto& b : books)
-      if (b.path == path) title = b.title;
-    if (title.empty()) {
-      const size_t slash = path.find_last_of('/');
-      title = path.substr(slash == std::string::npos ? 0 : slash + 1);
-      const size_t dot = title.find_last_of('.');
-      if (dot != std::string::npos) title.resize(dot);
-    }
+    const size_t t3 = line.find('\t', t2 + 1);
+    const std::string title = titleForPath(line.substr(t2 + 1, t3 == std::string::npos ? t3 : t3 - t2 - 1));
     bool merged = false;
     for (auto& e : day.books)
       if (e.first == title) {
@@ -2207,8 +2339,12 @@ void BookshelfHomeUi::loadCalendar() {
     if (day.seconds >= 60) ++calDaysRead;
     std::sort(day.books.begin(), day.books.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
   }
-  // Streak: days in a row up to today (or yesterday, if today is still to come).
+  // Streak: days in a row up to today (or yesterday, if today is still to
+  // come). Under a minute isn't a day read, here or in the grid.
   if (calToday != 0) {
+    std::vector<long> readDays;
+    for (const auto& [d, secs] : dayTotals)
+      if (secs >= 60) readDays.push_back(d);
     std::sort(readDays.begin(), readDays.end());
     long d = dayIndex(calToday);
     if (!std::binary_search(readDays.begin(), readDays.end(), d)) --d;
@@ -2309,7 +2445,7 @@ void BookshelfHomeUi::drawCalendar(UiScreen& screen, const fui::Rect area) {
       t.text(rect(cell.x + 5, cell.y + 5, cellW, slh), num, style(FONT_UI_SMALL));
     }
     if (info.seconds < 60) continue;
-    // Minutes read, top right.
+    // Time read, tucked under the day's number.
     char mins[12];
     const unsigned m = info.seconds / 60;
     if (m >= 60) {
@@ -2317,21 +2453,52 @@ void BookshelfHomeUi::drawCalendar(UiScreen& screen, const fui::Rect area) {
     } else {
       snprintf(mins, sizeof(mins), "%um", m);
     }
-    t.text(rect(cell.x + 5, cell.y + slh + 4, cellW - 8, slh), mins, style(FONT_UI_SMALL));
-    // A bar per book, most read first.
-    const int room = (cell.bottom() - 2) - (cell.y + 2 * slh + 4);
-    const int bars = std::min<int>(static_cast<int>(info.books.size()), std::max(0, room / (barH + 1)));
-    for (int i = 0; i < bars; ++i) {
-      const int by = cell.bottom() - 2 - (bars - i) * (barH + 1) + 1;
-      renderer.fillRectDither(cell.x + 3, by, cellW - 6, barH, tone(i == 0 ? Color::DarkGray : Color::LightGray));
-      std::string label = info.books[i].first;
-      while (!label.empty() &&
-             t.measureText(FONT_UI_SMALL, label.c_str(), style(FONT_UI_SMALL)).width > cellW - 12) {
-        label.pop_back();
-        while (!label.empty() && (static_cast<uint8_t>(label.back()) & 0xC0) == 0x80) label.pop_back();
+    t.text(rect(cell.x + 5, cell.y + slh, cellW - 8, slh), mins, style(FONT_UI_SMALL));
+    // The day's books stacked at the foot of the cell, most read on top, each
+    // in its own shade. The bars slim down to fit more; beyond that the last
+    // row says how many more there were.
+    const int n = static_cast<int>(info.books.size());
+    const int room = (cell.bottom() - 1) - (cell.y + 2 * slh - 2);
+    const int slimH = std::min(slh - 7, 15);
+    const int slots = std::max(1, room / (slimH + 1));
+    // A very low cell still shows two books, as thin bars without names.
+    const bool thin = n > 1 && slots < 2;
+    const int rowsShown = thin ? std::min(n, 3) : std::min(n, slots);
+    const int named = !thin && n > slots ? slots - 1 : rowsShown;
+    const int bh = thin ? std::max(4, room / rowsShown - 1) : std::clamp(room / rowsShown - 1, slimH, barH);
+    // Three rows are low, so their names use a smaller font.
+    const int font = n > 2 && bh < slh - 4 ? TINY_FONT_ID : SMALL_FONT_ID;
+    const Color barShades[3] = {Color::DarkGray, Color::LightGray, Color::White};
+    for (int i = 0; i < rowsShown; ++i) {
+      const int by = cell.bottom() - 1 - (rowsShown - i) * (bh + 1);
+      const auto put = [&](const std::string& text, const int f, const bool centred, const bool black) {
+        const int tw = renderer.getTextWidth(f, text.c_str());
+        // Capitals sit in the middle of the bar; tails may hang below the line.
+        const int cap = renderer.getFontAscenderSize(f) * 3 / 4;
+        const int ty = by + (bh - cap + 1) / 2 - (renderer.getFontAscenderSize(f) - cap);
+        renderer.drawText(f, centred ? cell.x + (cellW - tw) / 2 : cell.x + 7, ty, text.c_str(), black);
+      };
+      if (i >= named) {
+        put("+" + std::to_string(n - named), font, true, true);
+        break;
       }
-      const auto st = style(FONT_UI_SMALL);
-      t.text(rect(cell.x + 6, by - 1, cellW - 10, slh), label.c_str(), i == 0 ? white(st) : st);
+      const Color shade = barShades[i % 3];
+      if (shade != Color::White) renderer.fillRectDither(cell.x + 3, by, cellW - 6, bh, tone(shade));
+      if (n > 1) renderer.drawRect(cell.x + 3, by, cellW - 6, bh, true);
+      if (thin) continue;
+      std::string label = info.books[i].first;
+      // The small cut has no letters past Hebrew; such titles keep the usual font.
+      const bool known = std::all_of(label.begin(), label.end(), [](const char c) {
+        const auto u = static_cast<uint8_t>(c);
+        return u < 0xD8 || u == 0xE2;
+      });
+      const int f = known ? font : SMALL_FONT_ID;
+      const int room = cellW - 13;
+      // Cut short, "The Shards" and "The Score" would both read "The S".
+      if (label.size() > 6 && strncasecmp(label.c_str(), "the ", 4) == 0 && renderer.getTextWidth(f, label.c_str()) > room)
+        label.erase(0, 4);
+      while (!label.empty() && renderer.getTextWidth(f, label.c_str()) > room) popUtf8(label);
+      put(label, f, false, shade != Color::DarkGray);
     }
   }
 }
@@ -2342,7 +2509,7 @@ void BookshelfHomeUi::loadDay(const uint32_t ymd) {
   daySessions.clear();
   std::string text;
   if (!Storage.exists(readingSpeed::LOG_PATH) ||
-      !Storage.readFileToString("HOME", readingSpeed::LOG_PATH, 512 * 1024, text))
+      !Storage.readFileToString("HOME", readingSpeed::LOG_PATH, 2 * 1024 * 1024, text))
     return;
   char key[12];
   snprintf(key, sizeof(key), "%lu\t", static_cast<unsigned long>(ymd));
@@ -2374,14 +2541,7 @@ void BookshelfHomeUi::loadDay(const uint32_t ymd) {
     if (it == dayBooks.end()) {
       DayBook book;
       book.path = path;
-      for (const auto& b : books)
-        if (b.path == path) book.title = b.title;
-      if (book.title.empty()) {
-        const size_t slash = path.find_last_of('/');
-        book.title = path.substr(slash == std::string::npos ? 0 : slash + 1);
-        const size_t dot = book.title.find_last_of('.');
-        if (dot != std::string::npos) book.title.resize(dot);
-      }
+      book.title = titleForPath(path);
       book.reread = readHistory::finishesBefore(path, ymd);
       dayBooks.push_back(std::move(book));
       it = dayBooks.end() - 1;
@@ -2464,8 +2624,7 @@ void BookshelfHomeUi::drawDay(UiScreen& screen, const fui::Rect area) {
       label = readHistory::ordinal(book.reread + 1) + " " + tr(STR_READ_CHIP_LOWER) + " \xC2\xB7 " + label;
     }
     while (!label.empty() && t.measureText(FONT_UI_SMALL, label.c_str(), style(FONT_UI_SMALL)).width > barW - 14) {
-      label.pop_back();
-      while (!label.empty() && (static_cast<uint8_t>(label.back()) & 0xC0) == 0x80) label.pop_back();
+      popUtf8(label);
     }
     const auto st = style(FONT_UI_SMALL);
     t.text(rect(bar.x + 7, bar.y + (bar.height - slh) / 2, barW - 10, slh), label.c_str(),
@@ -2520,8 +2679,7 @@ void BookshelfHomeUi::drawDay(UiScreen& screen, const fui::Rect area) {
         while (!label.empty() &&
                t.measureText(FONT_UI_SMALL, (label + (cut ? "..." : "")).c_str(), style(FONT_UI_SMALL)).width >
                    seg.width - 8) {
-          label.pop_back();
-          while (!label.empty() && (static_cast<uint8_t>(label.back()) & 0xC0) == 0x80) label.pop_back();
+          popUtf8(label);
           cut = true;
         }
         if (cut) label += "...";
@@ -2542,13 +2700,16 @@ constexpr const char* FAVOURITES_PATH = "/.crosspoint/favourites.txt";
 
 namespace {
 constexpr const char* READ_LIST_PATH = "/.crosspoint/read.txt";
-std::vector<std::string> loadPathList(const char* file);
+std::vector<std::string> loadPathList(const char* file, bool* ok = nullptr);
 }  // namespace
 
 std::vector<std::string> BookshelfHomeUi::loadReadList() { return loadPathList(READ_LIST_PATH); }
 
 void BookshelfHomeUi::setRead(const std::string& path, const bool read) {
-  auto list = loadReadList();
+  if (!read) bookLists::setRereading(path, false);
+  bool ok = false;
+  auto list = loadPathList(READ_LIST_PATH, &ok);
+  if (!ok) return;  // never save over a list that could not be read
   const auto it = std::find(list.begin(), list.end(), path);
   if (read == (it != list.end())) return;
   if (read) {
@@ -2556,22 +2717,20 @@ void BookshelfHomeUi::setRead(const std::string& path, const bool read) {
   } else {
     list.erase(it);
   }
-  String text = "# Books marked as read: one book path per line\n";
-  for (const auto& p : list) {
-    text += p.c_str();
-    text += "\n";
-  }
-  Storage.ensureDirectoryExists("/.crosspoint");
-  if (!Storage.writeFile(READ_LIST_PATH, text)) LOG_ERR("HOME", "Cannot save read list");
+  std::string text = "# Books marked as read: one book path per line\n";
+  for (const auto& p : list) text += p + "\n";
+  bookLists::writeWhole(READ_LIST_PATH, text);
 }
 
 std::vector<std::string> BookshelfHomeUi::loadFavourites() { return loadPathList(FAVOURITES_PATH); }
 
 namespace {
-std::vector<std::string> loadPathList(const char* file) {
+std::vector<std::string> loadPathList(const char* file, bool* ok) {
   std::vector<std::string> paths;
   std::string text;
-  if (!Storage.exists(file) || !Storage.readFileToString("HOME", file, 16384, text)) return paths;
+  const bool read = bookLists::readWhole(file, text);
+  if (ok) *ok = read;
+  if (!read) return paths;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -2589,25 +2748,29 @@ std::vector<std::string> loadPathList(const char* file) {
 }  // namespace
 
 void BookshelfHomeUi::saveFavourites(const std::vector<std::string>& paths) {
-  String text = "# Bookshelf favourites: one book path per line\n";
-  for (const auto& path : paths) {
-    text += path.c_str();
-    text += "\n";
-  }
-  Storage.ensureDirectoryExists("/.crosspoint");
-  if (!Storage.writeFile(FAVOURITES_PATH, text)) LOG_ERR("HOME", "Cannot save favourites");
+  std::string text = "# Bookshelf favourites: one book path per line\n";
+  for (const auto& path : paths) text += path + "\n";
+  bookLists::writeWhole(FAVOURITES_PATH, text);
 }
 
-void BookshelfHomeUi::toggleFavourite(const std::string& path) {
-  auto favourites = loadFavourites();
+// Adds or removes one favourite; returns whether it is a favourite now.
+bool BookshelfHomeUi::flipFavourite(const std::string& path) {
+  bool ok = false;
+  auto favourites = loadPathList(FAVOURITES_PATH, &ok);
   const auto it = std::find(favourites.begin(), favourites.end(), path);
-  const bool nowFavourite = it == favourites.end();
-  if (nowFavourite) {
+  const bool now = it == favourites.end();
+  if (!ok) return !now;  // never save over a list that could not be read
+  if (now) {
     favourites.push_back(path);
   } else {
     favourites.erase(it);
   }
   saveFavourites(favourites);
+  return now;
+}
+
+void BookshelfHomeUi::toggleFavourite(const std::string& path) {
+  const bool nowFavourite = flipFavourite(path);
   for (auto& book : books) {
     if (book.path == path) book.favourite = nowFavourite;
   }
@@ -2696,6 +2859,18 @@ void BookshelfHomeUi::loadTabs() {
     activeTab = 1;
   }
   activeTab = std::clamp(activeTab, 0, static_cast<int>(tabs.size()) - 1);
+  capVisibleTabs(activeTab);
+}
+
+// Only so many tabs fit in the bar. The last ones over that are hidden, where
+// "Show hidden tab" finds them; `keep` stays.
+void BookshelfHomeUi::capVisibleTabs(const int keep) {
+  int shown = static_cast<int>(std::count_if(tabs.begin(), tabs.end(), [](const TabDef& x) { return !x.hidden; }));
+  for (int i = static_cast<int>(tabs.size()) - 1; i >= 0 && shown > MAX_VISIBLE_TABS; --i) {
+    if (i == keep || tabs[i].hidden) continue;
+    tabs[i].hidden = true;
+    --shown;
+  }
 }
 
 void BookshelfHomeUi::saveTabs() const {
@@ -2820,6 +2995,7 @@ std::vector<BookshelfHomeUi::Order> BookshelfHomeUi::ordersFor(const Source sour
 // name, which matches a folder of that name anywhere on the card.
 bool BookshelfHomeUi::inFolder(const Book& book, const std::string& folder) {
   if (folder.empty()) return false;
+  if (folder == "/") return book.path.find('/', 1) == std::string::npos;  // loose on the card, in no folder
   if (folder[0] == '/') return book.path.size() > folder.size() + 1 && book.path.compare(0, folder.size(), folder) == 0 &&
                                book.path[folder.size()] == '/';
   size_t start = 0;
@@ -2838,7 +3014,7 @@ std::string BookshelfHomeUi::folderLabel(const std::string& folder) const {
     const int g = groupOf(folder);
     return g >= 0 ? groups[g] : folder;
   }
-  const std::string name = folder.substr(folder.find_last_of('/') + 1);
+  const std::string name = folder == "/" ? std::string(tr(STR_SHELF_ALL_BOOKS)) : folder.substr(folder.find_last_of('/') + 1);
   for (const auto& p : shelfNames)
     if (p.first == name) return p.second;
   return name;
@@ -2850,6 +3026,7 @@ std::vector<std::string> BookshelfHomeUi::folderPaths() const {
   for (const auto& b : books) {
     size_t end = b.path.find('/', 1);
     const size_t fileStart = b.path.find_last_of('/');
+    if (fileStart == 0 && std::find(out.begin(), out.end(), "/") == out.end()) out.push_back("/");
     while (end != std::string::npos && end <= fileStart) {
       std::string dir = b.path.substr(0, end);
       if (std::find(out.begin(), out.end(), dir) == out.end()) out.push_back(dir);
@@ -2864,7 +3041,8 @@ std::string BookshelfHomeUi::folderOfGroup(const int g) const {
   for (const auto& b : books) {
     if (static_cast<int>(b.group) != g) continue;
     const size_t slash = b.path.find_last_of('/');
-    if (slash != std::string::npos && slash > 0) return b.path.substr(0, slash);
+    if (slash == 0) return "/";
+    if (slash != std::string::npos) return b.path.substr(0, slash);
   }
   return groupKeys[g];
 }
@@ -2947,19 +3125,19 @@ std::vector<int> BookshelfHomeUi::tabBooks() const {
         keep = true;
         break;
       case Source::Recent:
-        keep = b.recentRank >= 0;
+        keep = b.recentRank >= 0 && b.recentRank < RECENT_SHOWN;
         break;
       case Source::Favourites:
         keep = b.favourite;
         break;
       case Source::Reading:
-        keep = b.reading;
+        keep = b.inProgress;
         break;
       case Source::Finished:
-        keep = b.progress >= 100;
+        keep = b.finished || b.progress >= 100;
         break;
       case Source::Unread:
-        keep = b.recentRank < 0 && b.progress < 100;
+        keep = !b.recent && !b.finished && b.progress < 100;
         break;
       case Source::Folder:
         keep = inFolder(b, tb.folder);
@@ -3033,11 +3211,10 @@ void BookshelfHomeUi::addTab(TabDef def) {
   const int at = tabEdit >= 0 ? tabEdit + 1 : static_cast<int>(tabs.size());
   tabs.insert(tabs.begin() + at, def);
   if (activeTab >= at) ++activeTab;
-  // Only so many fit in the bar: a new tab beyond them starts hidden.
-  if (std::find(visibleTabs().begin(), visibleTabs().end(), at) == visibleTabs().end()) tabs[at].hidden = true;
+  capVisibleTabs(at);
   tabEdit = at;
   saveTabs();
-  if (!tabs[at].hidden) selectTab(at);
+  selectTab(at);
 }
 
 int BookshelfHomeUi::perPage() const {
@@ -3071,7 +3248,7 @@ void BookshelfHomeUi::openPicker(const Pick kind) {
         if (kind == Pick::Folder && tb && tb->source == Source::Folder && tb->folder == dir)
           pickCurrent = static_cast<int>(i);
         // Shown without the leading slash, and without "books/" in front.
-        std::string label = dir.substr(1);
+        std::string label = dir == "/" ? folderLabel(dir) : dir.substr(1);
         if (label.size() > 6 && strncasecmp(label.c_str(), "books/", 6) == 0) label = label.substr(6);
         pickLabels.push_back(label);
         pickValues.push_back(static_cast<int>(i));
@@ -3238,10 +3415,9 @@ void BookshelfHomeUi::choosePick(const int index) {
     case Pick::Hidden: {
       if (v < 0 || v >= static_cast<int>(tabs.size())) return;
       tabs[v].hidden = false;
-      // Too many to show: the bar keeps the first ones, so move this one in.
-      if (std::find(visibleTabs().begin(), visibleTabs().end(), v) == visibleTabs().end()) tabs[v].hidden = true;
+      capVisibleTabs(v);
       saveTabs();
-      if (!tabs[v].hidden) selectTab(v);
+      selectTab(v);
       return;
     }
     default:
@@ -3325,7 +3501,7 @@ void BookshelfHomeUi::drawTabEditor(UiScreen& screen, const fui::Rect sr) {
   pair(tr(STR_TAB_HIDE), 66, !tb.hidden && shown.size() > 1, tr(STR_TAB_DELETE), 67,
        tabs.size() > 1 && (tb.hidden || shown.size() > 1), false);
   pair(tr(STR_TAB_NEW), 68, tabs.size() < MAX_TABS, tr(STR_TAB_SHOW_HIDDEN), 69, hasHidden, false);
-  pair(tr(STR_TAB_RESET), 58, true, tr(STR_BOOK_CLOSE), 59, true, true);
+  pair(resetArmed ? tr(STR_TAB_RESET_SURE) : tr(STR_TAB_RESET), 58, true, tr(STR_BOOK_CLOSE), 59, true, true);
 }
 
 void BookshelfHomeUi::drawPicker(UiScreen& screen, const fui::Rect sr) {
@@ -3462,10 +3638,9 @@ void BookshelfHomeUi::drawList(UiScreen& screen, const fui::Rect r) {
       const Book& book = books[item];
       std::string sub = book.author;
       if (!book.series.empty() && book.seriesNumber > 0) {
-        char num[48];
-        snprintf(num, sizeof(num), "%s%.30s #%u", sub.empty() ? "" : " \xC2\xB7 ", book.series.c_str(),
-                 static_cast<unsigned>(book.seriesNumber));
-        sub += num;
+        std::string seriesName = book.series;
+        cutUtf8(seriesName, 30);
+        sub += (sub.empty() ? "" : " \xC2\xB7 ") + seriesName + " #" + std::to_string(book.seriesNumber);
       }
       const bool onCard = hasHero && book.path == hero.path;
       t.text(rect(row.x + 12, ty, textW, lh), book.title.c_str(), style(FONT_META, 1, fui::TextAlign::Left, onCard));
@@ -3499,7 +3674,7 @@ void BookshelfHomeUi::drawList(UiScreen& screen, const fui::Rect r) {
 void BookshelfHomeUi::loadShelfNames() {
   shelfNames.clear();
   std::string text;
-  if (!Storage.exists(SHELF_NAMES_PATH) || !Storage.readFileToString("HOME", SHELF_NAMES_PATH, 16 * 1024, text)) return;
+  if (!Storage.exists(SHELF_NAMES_PATH) || !bookLists::readWhole(SHELF_NAMES_PATH, text)) return;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -3736,7 +3911,13 @@ int BookshelfHomeUi::groupOfKey(const std::string& key) const {
 }
 
 void BookshelfHomeUi::rebuildGroups() {
-  const std::string openKey = openGroup >= 0 ? groupKey(openGroup) : "";
+  // The kinds the current group numbers were given, before the lists changed.
+  std::string openKey;
+  if (openGroup >= 0 && openGroup < static_cast<int>(groupKeys.size()))
+    openKey = (openGroup < static_cast<int>(folderGroups)                  ? ""
+               : openGroup < static_cast<int>(folderGroups + mineInGroups) ? "c:"
+                                                                           : "s:") + groupKeys[openGroup];
+  mineInGroups = collections.size();
   groupKeys.resize(folderGroups);
   for (const auto& c : collections) groupKeys.push_back(c.name);
   if (SETTINGS.seriesCollections)
@@ -3760,7 +3941,8 @@ void BookshelfHomeUi::addToCollection(const int book, const int c) {
 void BookshelfHomeUi::loadCollections() {
   collections.clear();
   std::string text;
-  if (!Storage.exists(COLLECTIONS_PATH) || !Storage.readFileToString("HOME", COLLECTIONS_PATH, 256 * 1024, text)) return;
+  collectionsReadable = bookLists::readWhole(COLLECTIONS_PATH, text);
+  if (!collectionsReadable) return;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -3768,7 +3950,8 @@ void BookshelfHomeUi::loadCollections() {
     std::string line = text.substr(start, end - start);
     start = end + 1;
     while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-    if (line.empty() || line[0] == '#') continue;
+    // Only the heading is a comment: "#booktok" is a fine collection name.
+    if (line.empty() || line.rfind("# Bookshelf collections:", 0) == 0) continue;
     const size_t tab = line.find('\t');
     const std::string name = line.substr(0, tab);
     const std::string path = tab == std::string::npos ? "" : line.substr(tab + 1);
@@ -3784,7 +3967,8 @@ void BookshelfHomeUi::loadCollections() {
 }
 
 void BookshelfHomeUi::saveCollections() const {
-  String out = "# Bookshelf collections: collection<TAB>book path\n";
+  if (!collectionsReadable) return;  // never save over a list that could not be read
+  std::string out = "# Bookshelf collections: collection<TAB>book path\n";
   for (const auto& c : collections) {
     if (c.paths.empty()) {
       out += c.name.c_str();
@@ -3797,6 +3981,5 @@ void BookshelfHomeUi::saveCollections() const {
       out += "\n";
     }
   }
-  Storage.ensureDirectoryExists("/.crosspoint");
-  if (!Storage.writeFile(COLLECTIONS_PATH, out)) LOG_ERR("HOME", "Cannot save collections");
+  bookLists::writeWhole(COLLECTIONS_PATH, out);
 }

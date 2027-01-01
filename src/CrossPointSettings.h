@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <ArduinoJson.h>
 #include <BlePageTurner.h>
 #include <BoardConfig.h>
@@ -12,6 +13,7 @@
 
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonInput.h"
+#include "util/TapZones.h"
 
 class CrossPointSettings : public PersistableStore<CrossPointSettings> {
  private:
@@ -516,6 +518,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Restore the saved on/off state after a normal boot or wake. Brightness and
   // warmth are always remembered even when this is disabled.
   uint8_t frontlightRestoreOnWake = 1;
+  // Slide along the left/right screen edge to set frontlight brightness/warmth.
+  uint8_t edgeLightSwipes = 0;
   // What the slide switch controls (boards with one): frontlight on/off or
   // night mode. The switch's position is applied at boot and on each change.
   enum SLIDE_SWITCH_ACTION : uint8_t {
@@ -531,6 +535,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Any other value is an explicit choice and is used as-is: the language of the
   // books someone reads is not necessarily the language of their UI.
   // See keyboard_layouts:: for the bit assignment and the defaulting rules.
+  // Reader tap-zone grid (tap_zones::Action per cell, row-major). Until someone edits it
+  // (customTapZones), taps follow the page-turn gesture settings above instead.
+  bool customTapZones = false;
+  tap_zones::Grid tapZones = tap_zones::DEFAULTS;
+  // The grid taps follow right now, whichever of the two is in charge.
+  tap_zones::Grid currentTapZones() const;
   uint16_t keyboardLayouts = 0;
   // Bluetooth page turner, saved under the keys lib/BlePageTurner reads and writes (BlePageTurnerJson.h).
   bleturner::Config ble;
@@ -540,6 +550,22 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
   static constexpr uint8_t SLEEP_TIMEOUT_NEVER_MINUTES = 31;
   static constexpr uint8_t MAX_SLEEP_TIMEOUT_MINUTES = SLEEP_TIMEOUT_NEVER_MINUTES;
+
+  // The text settings a single book can keep for itself. While such a book is
+  // open the live settings are the book's own, the usual ones wait in
+  // everyBookText, and only the usual ones are ever written to settings.json.
+  static constexpr size_t TEXT_STYLE_COUNT = 16;
+  struct TextStyle {
+    uint8_t values[TEXT_STYLE_COUNT]{};
+    char family[32] = "";
+  };
+  static const char* textStyleKey(size_t index);
+  TextStyle textStyle() const;
+  void applyTextStyle(const TextStyle& style);
+  void beginBookText();  // keeps the live settings as the usual ones
+  void endBookText();    // back to the usual ones; nothing when no book has its own
+  bool bookTextActive() const { return everyBookText.has_value(); }
+  std::optional<TextStyle> everyBookText;
 
   // Callback to resolve SD card font IDs. Set by SdCardFontSystem::begin().
   // Returns font ID or 0 if not found.

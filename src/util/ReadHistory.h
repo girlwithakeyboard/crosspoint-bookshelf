@@ -14,8 +14,6 @@ void recordFinish(const std::string& path);
 int finishCount(const std::string& path);
 // Times the book was finished before the given day (YYYYMMDD).
 int finishesBefore(const std::string& path, uint32_t ymd);
-// Keeps the history with the book when its file moves.
-void renamePath(const std::string& from, const std::string& to);
 // "2nd", "3rd", "11th" and so on.
 std::string ordinal(int n);
 }  // namespace readHistory

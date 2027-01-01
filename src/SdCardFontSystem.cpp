@@ -33,7 +33,7 @@ namespace {
 #if CROSSPOINT_VECTOR_FONTS
 int computeTtfFontId(const char* familyName, const uint32_t contentKey, const uint8_t pointSize,
                      const bool uiFallback = false) {
-  static constexpr char VERSION_SALT[] = "TTF-content-v1";
+  static constexpr char VERSION_SALT[] = "TTF-content-v2";
   const char* name = familyName ? familyName : "";
   uint32_t hash = fnv1a::hash(VERSION_SALT, sizeof(VERSION_SALT));
   hash = fnv1a::hash(name, strlen(name) + 1, hash);
@@ -46,6 +46,16 @@ int computeTtfFontId(const char* familyName, const uint32_t contentKey, const ui
   hash = fnv1a::hash(fields, sizeof(fields), hash);
   const int id = static_cast<int>(hash);
   return id != 0 ? id : 1;
+}
+
+// Characters a font on the card lacks (often the long dash or ellipsis) come from the
+// built-in reading font nearest in size, instead of a box.
+void linkBuiltinGlyphs(GfxRenderer& renderer, const int fontId, const uint8_t pointSize) {
+  const int builtin = pointSize < 13   ? NOTOSANS_12_FONT_ID
+                      : pointSize < 15 ? NOTOSANS_14_FONT_ID
+                      : pointSize < 17 ? NOTOSANS_16_FONT_ID
+                                       : NOTOSANS_18_FONT_ID;
+  renderer.setGlyphFallbackFont(fontId, builtin);
 }
 
 // Read big-endian uint16 / uint32 from an sfnt header buffer.
@@ -729,6 +739,7 @@ bool SdCardFontSystem::loadTtfVariant(const uint8_t pointSize, const int fontId)
   font->build(" ");
   renderer_->insertFont(fontId, font->family());
   renderer_->registerTtfFont(fontId, font.get());
+  linkBuiltinGlyphs(*renderer_, fontId, pointSize);
   ttfVariants_.push_back({fontId, ++variantClock_, std::move(font)});
   return true;
 }
@@ -993,6 +1004,7 @@ void SdCardFontSystem::loadTtfFamily(const SdCardFontFamilyInfo& family, GfxRend
       ttfFontId_ = computeTtfFontId(family.name.c_str(), ttf_->contentKey(), size);
       renderer.insertFont(ttfFontId_, ttf_->family());
       renderer.registerTtfFont(ttfFontId_, ttf_.get());
+      linkBuiltinGlyphs(renderer, ttfFontId_, size);
       ttfPointSize_ = size;
       return;
     }
@@ -1043,6 +1055,7 @@ void SdCardFontSystem::loadTtfFamily(const SdCardFontFamilyInfo& family, GfxRend
   ttfFontId_ = computeTtfFontId(family.name.c_str(), ttf_->contentKey(), size);
   renderer.insertFont(ttfFontId_, ttf_->family());
   renderer.registerTtfFont(ttfFontId_, ttf_.get());
+  linkBuiltinGlyphs(renderer, ttfFontId_, size);
   ttfFamily_ = family.name;
   ttfPointSize_ = size;
   LOG_DBG("SDFS", "Reader TTF face loaded (heap free %u, max block %u)", (unsigned)ESP.getFreeHeap(),

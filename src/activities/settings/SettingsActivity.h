@@ -38,6 +38,7 @@ enum class SettingAction {
   ControlsFront,
   ControlsSide,
   ControlsTouch,
+  TapZones,
   About,
   WhatsNew,
 };

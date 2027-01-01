@@ -15,7 +15,7 @@ class MappedInputManager;
 // plain-title look and behavior.
 class EndOfBookOptions : private UiAppHost {
  public:
-  enum class Action { None, Redraw, OpenBook, GoHome, LastPage };
+  enum class Action { None, Redraw, OpenBook, GoHome, LastPage, ReadAgain };
 
   static constexpr size_t MAX_SUGGESTIONS = 1;
 
@@ -62,9 +62,9 @@ class EndOfBookOptions : private UiAppHost {
   // buildListScreen(): names.size() is capped at MAX_SUGGESTIONS and never
   // changes afterward, so a fixed-capacity array avoids any heap allocation
   // for the row list, both at load time and every subsequent repaint.
-  // Rows: next in series, Mark as read, favourite, Home.
-  static constexpr size_t MAX_ROWS = 4;
-  enum class Row : uint8_t { Next, MarkRead, Favourite, Home };
+  // Rows: next in series, Mark as read, favourite, Back to book, Read again, Home.
+  static constexpr size_t MAX_ROWS = 6;
+  enum class Row : uint8_t { Next, MarkRead, Favourite, BackToBook, ReadAgain, Home };
   Row rowKind[MAX_ROWS]{};
   std::string bookPath;
   std::string bookTitle;

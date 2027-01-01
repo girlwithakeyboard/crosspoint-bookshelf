@@ -2,7 +2,7 @@
 
 // The CrossPoint Bookshelf release this firmware is (GitHub tag "v" + this).
 // Bump it with every release so the update check can tell what is newer.
-#define BOOKSHELF_VERSION "1.7.1"
+#define BOOKSHELF_VERSION "1.8"
 // Where updates come from: the latest GitHub release of this repo, asset below.
 #define BOOKSHELF_RELEASES_URL "https://api.github.com/repos/girlwithakeyboard/crosspoint-bookshelf/releases/latest"
 // Each release carries crosspoint-bookshelf-<board>.bin (eego_a4, x4pro).

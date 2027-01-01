@@ -14,10 +14,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <iterator>
 #include <new>
 
 #include "Epub.h"
+#include "Epub/EmojiText.h"
 #include "Epub/Page.h"
 #include "Epub/VisibleTextUtils.h"
 #include "Epub/converters/ImageDecoderFactory.h"
@@ -2748,6 +2750,84 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
         // Sequence 0xEF 0xBB 0xBF found!
         i += 2;    // Skip the next two bytes
         continue;  // Move to the next iteration
+      }
+    }
+
+    // Emojis and symbols the font cannot draw become typed ones, such as ":)".
+    if (static_cast<uint8_t>(s[i]) >= 0xE2) {
+      const auto* const begin = reinterpret_cast<const unsigned char*>(s);
+      const unsigned char* const end = begin + len;
+      const unsigned char* next = begin + i;
+      const uint32_t cp = utf8NextCodepoint(&next);
+      const char* text = emojiText::textFor(cp);
+      const bool modifier = emojiText::isModifier(cp) || cp == 0x200D;
+      const auto& fonts = self->renderer.getFontMap();
+      const auto font = text || modifier ? fonts.find(self->fontId) : fonts.end();
+      // Asked of the face this text uses: a family's bold may lack what its regular has.
+      const auto face = static_cast<EpdFontFamily::Style>(
+          ((self->boldUntilDepth < self->depth || self->effectiveBold) ? EpdFontFamily::BOLD : 0) |
+          ((self->italicUntilDepth < self->depth || self->effectiveItalic) ? EpdFontFamily::ITALIC : 0));
+      const bool drawn = font != fonts.end() && font->second.hasCodepoint(cp, face);
+      if (modifier && !drawn && next <= end) {
+        // After an emoji the font does have: a sign with no shape of its own, so nothing to show.
+        const unsigned char* after = next;
+        const bool joiner = cp == 0x200D;  // also shapes Persian and Indic text, where it stays
+        if (!joiner || (after < end && emojiText::textFor(utf8NextCodepoint(&after)))) {
+          i = static_cast<int>(next - begin) - 1;
+          continue;
+        }
+      } else if (text && next <= end && !drawn) {
+        uint32_t extra = 0;  // codepoints taken along with cp
+        char flag[3] = {};
+        const auto peek = [&](const unsigned char*& at) -> uint32_t {
+          return at < end ? utf8NextCodepoint(&at) : 0;
+        };
+        if (emojiText::isRegional(cp)) {
+          const unsigned char* at = next;
+          const uint32_t second = peek(at);
+          flag[0] = static_cast<char>('A' + (cp - 0x1F1E6));
+          if (emojiText::isRegional(second)) {
+            flag[1] = static_cast<char>('A' + (second - 0x1F1E6));
+            next = at;
+            ++extra;
+          }
+          text = flag;
+        }
+        // Skin tones and joined emojis (families, hearts on fire) belong to this one.
+        while (next < end) {
+          const unsigned char* at = next;
+          const uint32_t mark = peek(at);
+          if (mark == 0x200D) {
+            const unsigned char* joined = at;
+            if (!emojiText::textFor(peek(joined))) {
+              if (at < end && (*at >= 0xE2)) {  // a joined sign such as the male or female one
+                at = joined;
+                ++extra;
+              }
+            } else {
+              at = joined;
+              ++extra;
+            }
+          } else if (!emojiText::isModifier(mark)) {
+            break;
+          }
+          next = at;
+          ++extra;
+        }
+        // Stands apart from the words around it, but keeps punctuation that follows.
+        const bool opened =
+            self->partWordBufferIndex > 0 && strchr("([{\"'", self->partWordBuffer[self->partWordBufferIndex - 1]);
+        if (self->partWordBufferIndex > 0) self->flushPartWordBuffer();
+        self->nextWordContinues = opened;
+        const size_t textLen = strlen(text);
+        memcpy(self->partWordBuffer, text, textLen);
+        self->partWordBufferIndex = static_cast<int>(textLen);
+        self->partWordVisibleOffset = codepointOffset;
+        self->flushPartWordBuffer();
+        self->nextWordContinues = next < end && strchr(".,!?;:)]'\"", *next) != nullptr;
+        if (countVisibleOffsets) nextCodepointOffset += extra;
+        i = static_cast<int>(next - begin) - 1;
+        continue;
       }
     }
 

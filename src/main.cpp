@@ -129,6 +129,8 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
 
 EpdFont smallFont(&ubuntu_8_regular);
 EpdFontFamily smallFontFamily(8, &smallFont);
+EpdFont tinyFont(&ubuntu_7_regular);
+EpdFontFamily tinyFontFamily(7, &tinyFont);
 
 EpdFont ui10RegularFont(&ubuntu_10_regular);
 EpdFont ui10BoldFont(&ubuntu_10_bold);
@@ -700,6 +702,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  renderer.insertFont(TINY_FONT_ID, tinyFontFamily);
   renderer.insertFont(EBG_9_FONT_ID, ebg9FontFamily);
   renderer.insertFont(EBG_11_FONT_ID, ebg11FontFamily);
   renderer.insertFont(EBG_14_FONT_ID, ebg14FontFamily);

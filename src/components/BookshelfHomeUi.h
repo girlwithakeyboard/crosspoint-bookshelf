@@ -28,6 +28,8 @@ class BookshelfHomeUi final : public UiAppHost {
     uint16_t group = 0;
     bool recent = false;     // opened before (bookmark ribbon)
     bool reading = false;    // opened and not finished: faces out
+    bool inProgress = false; // started and not finished, however long ago
+    bool finished = false;   // marked as read, also while being read again
     bool favourite = false;  // long-press to toggle: faces out, starred
     int16_t recentRank = -1; // position in the recent list (0 = newest)
     int8_t progress = -1;    // percent read, when known (recent books)
@@ -62,7 +64,9 @@ class BookshelfHomeUi final : public UiAppHost {
   void setLibrary(std::vector<Book> books, std::vector<std::string> groups);
 
   Result poll(const MappedInputManager& input);
-  // Back inside a collection returns to the collections; true when used.
+  // Gives back the book list's memory before a Wi-Fi update.
+  void releaseForUpdate();
+  // Back closes what is open, or leaves a collection; true when used.
   bool back();
 
   // Greys: Dither draws them as dot patterns (any panel); TrueGray marks a
@@ -75,6 +79,7 @@ class BookshelfHomeUi final : public UiAppHost {
   // so they can be edited on a computer too.
   static std::vector<std::string> loadFavourites();
   static void saveFavourites(const std::vector<std::string>& paths);
+  static bool flipFavourite(const std::string& path);
   // Books marked as read (end-of-book menu or the book menu): shown with a tick.
   static std::vector<std::string> loadReadList();
   static void setRead(const std::string& path, bool read);
@@ -109,6 +114,7 @@ class BookshelfHomeUi final : public UiAppHost {
   };
 
  private:
+  static constexpr int RECENT_SHOWN = 40;
   static constexpr size_t MAX_TABS = 8;
   static constexpr int MAX_VISIBLE_TABS = 5;
   std::vector<TabDef> tabs;
@@ -153,6 +159,8 @@ class BookshelfHomeUi final : public UiAppHost {
   void choosePick(int index);
   void drawPicker(UiScreen& screen, freeink::ui::Rect screenRect);
   void addTab(TabDef def);
+  void capVisibleTabs(int keep);
+  bool resetArmed = false;  // "Reset tabs" tapped once
 
   // Shelf names: a display name per folder, the folder itself untouched.
   // Kept in /.crosspoint/shelf_names.txt as "folder<TAB>name".
@@ -188,6 +196,8 @@ class BookshelfHomeUi final : public UiAppHost {
   int shownCollection() const;
   std::string groupKey(int g) const;  // "c:name" / "s:series" / the folder
   int groupOfKey(const std::string& key) const;
+  bool collectionsReadable = true;
+  size_t mineInGroups = 0;  // your collections as numbered in groupKeys
   void loadCollections();
   void saveCollections() const;
   void rebuildGroups();
@@ -326,6 +336,11 @@ class BookshelfHomeUi final : public UiAppHost {
   void drawBookInfo(UiScreen& screen, freeink::ui::Rect area);
   void markFinished(int book, bool finished);
   void markUnopened(int book);
+  void noteFinishedInRecent(int book);
+  void startAgain(int book);
+  void closeOverlay();
+  void stepMonth(int delta);
+  std::string titleForPath(const std::string& path) const;
   void afterBookChange();
   int bookMenu = -1;
   bool infoOpen = false;

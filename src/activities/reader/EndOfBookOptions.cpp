@@ -16,6 +16,7 @@
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
 #include "components/BookshelfHomeUi.h"
+#include "util/BookLists.h"
 #include "util/ReadHistory.h"
 #include <HalStorage.h>
 #include <algorithm>
@@ -48,7 +49,7 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
   // Next in series, from the shelf's series cache ("size<TAB>number<TAB>series<TAB>path").
   std::string text;
   if (Storage.exists("/.crosspoint/shelf_series.txt") &&
-      Storage.readFileToString("EOB", "/.crosspoint/shelf_series.txt", 64 * 1024, text)) {
+      Storage.readFileToString("EOB", "/.crosspoint/shelf_series.txt", 512 * 1024, text)) {
     struct Entry {
       int number;
       std::string series, path;
@@ -121,6 +122,8 @@ void EndOfBookOptions::buildRowItems() {
   favouriteOff = tr(STR_BOOK_FAVOURITE);
   add(Row::Favourite, "");
   rowItems[rowCount - 1].label = favourite.load(std::memory_order_relaxed) ? favouriteOn.c_str() : favouriteOff.c_str();
+  add(Row::BackToBook, tr(STR_EOB_BACK_TO_BOOK));
+  add(Row::ReadAgain, tr(STR_EOB_READ_AGAIN));
   add(Row::Home, tr(STR_EOB_HOME));
 }
 
@@ -133,25 +136,23 @@ EndOfBookOptions::Action EndOfBookOptions::activate(const int row, std::string* 
     case Row::MarkRead: {
       const bool now = !markedRead.load(std::memory_order_relaxed);
       BookshelfHomeUi::setRead(bookPath, now);
-      if (now) readHistory::recordFinish(bookPath);
+      // Reaching the end already counted this read.
+      if (now && readHistory::finishCount(bookPath) == 0) readHistory::recordFinish(bookPath);
       markedRead.store(now, std::memory_order_relaxed);
       rowItems[row].label = now ? readOn.c_str() : readOff.c_str();
       return Action::Redraw;
     }
     case Row::Favourite: {
-      auto favourites = BookshelfHomeUi::loadFavourites();
-      const auto it = std::find(favourites.begin(), favourites.end(), bookPath);
-      const bool now = it == favourites.end();
-      if (now) {
-        favourites.push_back(bookPath);
-      } else {
-        favourites.erase(it);
-      }
-      BookshelfHomeUi::saveFavourites(favourites);
+      const bool now = BookshelfHomeUi::flipFavourite(bookPath);
       favourite.store(now, std::memory_order_relaxed);
       rowItems[row].label = now ? favouriteOn.c_str() : favouriteOff.c_str();
       return Action::Redraw;
     }
+    case Row::BackToBook:
+      return Action::LastPage;
+    case Row::ReadAgain:
+      bookLists::setRereading(bookPath, true);
+      return Action::ReadAgain;
     case Row::Home:
       return Action::GoHome;
   }

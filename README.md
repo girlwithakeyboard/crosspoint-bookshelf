@@ -26,15 +26,20 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 - **Browse Files** from the ☰ menu, to find any file on your card.
 - **Finished ticks:** finished books get a tick on their spine, and face-out books get a round tick badge that matches the favourite heart.
 - **Text settings in the reader:** tap the middle of the page, then **T**, to change font, font size, line spacing, alignment, margins and Bold Text without leaving the book. The page changes as you pick.
+- **Fonts per book:** give one book its own font, size, line spacing, margins and bold. Tap **T** and turn on **Just this book**, and your other books stay the same.
+- **Fonts with missing characters:** if your font doesn't have a character, like "…", Bookshelf borrows it from the built-in font instead of showing a box.
+- **Emojis as text:** emojis your font doesn't have show as typed ones, like :) ;) and <3.
 - **Bold Text levels, Kindle style:** Off, then 1 to 5. Levels 1 and 2 darken the letter edges like contrast in KOReader, 3 and 4 switch to the bold font, and 5 is the heaviest. Also in **Settings → Reader**.
 - **Ruled lines:** dotted or solid lines under your text, like a notebook (Text panel, or **Settings → Reader**).
 - **Footer:** tap the bottom middle of a page to switch between your status bar, time left, page and chapter, or nothing. Prefer just your own status bar? Turn off **Tap Bottom to Change Footer** (**Settings → Reader**).
+- **Tap zones:** choose what tapping each part of the page does, like turning the page, opening text settings or closing the book (**Settings → Controls → Taps and gestures → Tap Zones**).
+- **Light swipes:** slide up or down along the left edge of the page for brightness, or the right edge for warmth, while the light is on. Turn it on in **Settings → Controls → Taps and gestures → Edge Swipes for Light**.
 - **Shuffle sleep screen:** picks your custom images or the transparent overlay at random each time (**Settings → Display → Sleep Screen**).
 - **Clock on Page:** turn off the clock at the top of reading pages for a full page of text (Text panel, or **Settings → Reader**).
-- **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened, add it to a collection or see its info.
-- **Reading calendar:** time read each day, days read and your streak, with a day view.
+- **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened, add it to a collection or see its info. Finished books also get **Read again**.
+- **Reading calendar:** time read each day, days read and your streak, with a day view. Days with more than one book show them stacked.
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, tap the bottom-left corner to turn the light on or off, tap the top-right corner to bookmark (with a dog-ear), pinch to change text size, warmer light in the evening, and a 12-hour clock option without AM/PM (**Settings → System → Clock → Clock Format**).
-- **End-of-book menu:** next in series, mark as read, favourite, back home.
+- **End-of-book menu:** next in series, mark as read, favourite, back to the book, read again or back home.
 - **Re-read tracking**, adds a tag whenever you re-read a book!
 - **Shelf Greys setting:** fast updates with no flashing by default, or true greys if you don't mind the refresh.
 

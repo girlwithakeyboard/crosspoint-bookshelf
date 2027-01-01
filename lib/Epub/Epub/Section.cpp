@@ -92,7 +92,9 @@ namespace {
 // v78: text-transform changes the stored text.
 // v79: Keep closing punctuation attached after explicit hyphens and em dashes.
 // v80: Small caps measure with a smaller font size when one exists.
-constexpr uint8_t SECTION_FILE_VERSION = 80;
+// v120: Bookshelf: emojis the font lacks are stored as text. Numbered well ahead so a
+// CrossPoint build never mistakes these files for its own next versions.
+constexpr uint8_t SECTION_FILE_VERSION = 120;
 // Written into the version field while a build is in progress; patched to
 // SECTION_FILE_VERSION only when the build is finalized. An abandoned /
 // crash-interrupted .bin therefore carries version 0, which loadSectionFile rejects

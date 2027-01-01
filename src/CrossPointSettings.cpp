@@ -73,6 +73,57 @@ uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue)
   }
 }
 
+namespace {
+// Keys as in settings.json; "fontSize" and the family are saved by hand below.
+struct TextStyleField {
+  const char* key;
+  uint8_t CrossPointSettings::* member;
+};
+constexpr TextStyleField TEXT_STYLE_FIELDS[] = {
+    {"fontSize", &CrossPointSettings::fontPointSize},
+    {"lineHeight", &CrossPointSettings::lineSpacing},
+    {"wordSpacing", &CrossPointSettings::wordSpacing},
+    {"characterSpacing", &CrossPointSettings::characterSpacing},
+    {"paragraphAlignment", &CrossPointSettings::paragraphAlignment},
+    {"focusReadingEnabled", &CrossPointSettings::focusReadingEnabled},
+    {"boldText", &CrossPointSettings::boldText},
+    {"screenMargin", &CrossPointSettings::screenMargin},
+    {"sideMargin", &CrossPointSettings::sideMargin},
+    {"extraParagraphSpacing", &CrossPointSettings::extraParagraphSpacing},
+    {"paragraphIndentSpaces", &CrossPointSettings::paragraphIndentSpaces},
+    {"hyphenationEnabled", &CrossPointSettings::hyphenationEnabled},
+    {"embeddedStyle", &CrossPointSettings::embeddedStyle},
+    {"publisherFonts", &CrossPointSettings::publisherFonts},
+    {"ruledLines", &CrossPointSettings::ruledLines},
+    {"fontFamily", &CrossPointSettings::fontFamily},
+};
+static_assert(std::size(TEXT_STYLE_FIELDS) == CrossPointSettings::TEXT_STYLE_COUNT, "text style fields");
+}  // namespace
+
+const char* CrossPointSettings::textStyleKey(const size_t index) { return TEXT_STYLE_FIELDS[index].key; }
+
+CrossPointSettings::TextStyle CrossPointSettings::textStyle() const {
+  TextStyle style;
+  for (size_t i = 0; i < TEXT_STYLE_COUNT; ++i) style.values[i] = this->*(TEXT_STYLE_FIELDS[i].member);
+  snprintf(style.family, sizeof(style.family), "%s", sdFontFamilyName);
+  return style;
+}
+
+void CrossPointSettings::applyTextStyle(const TextStyle& style) {
+  for (size_t i = 0; i < TEXT_STYLE_COUNT; ++i) this->*(TEXT_STYLE_FIELDS[i].member) = style.values[i];
+  snprintf(sdFontFamilyName, sizeof(sdFontFamilyName), "%s", style.family);
+}
+
+void CrossPointSettings::beginBookText() {
+  if (!everyBookText) everyBookText = textStyle();
+}
+
+void CrossPointSettings::endBookText() {
+  if (!everyBookText) return;
+  applyTextStyle(*everyBookText);
+  everyBookText.reset();
+}
+
 void CrossPointSettings::toJson(JsonDocument& doc) const {
   const CrossPointSettings& s = *this;
 
@@ -109,6 +160,14 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (sdFontFamilyName[0] != '\0') {
     doc["sdFontFamilyName"] = sdFontFamilyName;
   }
+  if (everyBookText) {
+    // The open book has its own text settings: save the usual ones, not those.
+    for (size_t i = 0; i < TEXT_STYLE_COUNT; ++i) {
+      if (strcmp(TEXT_STYLE_FIELDS[i].key, "fontFamily") != 0) doc[TEXT_STYLE_FIELDS[i].key] = everyBookText->values[i];
+    }
+    doc.remove("sdFontFamilyName");
+    if (everyBookText->family[0] != '\0') doc["sdFontFamilyName"] = everyBookText->family;
+  }
   if (uiFontFamilyName[0] != '\0') {
     doc["uiFontFamilyName"] = uiFontFamilyName;
   }
@@ -128,6 +187,11 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
 
   // A uint16_t mask, so it does not fit the uint8_t generic loop. Omitted while
   // unconfigured, so the default keeps following the UI language.
+  // Edited by TapZonesSettingsActivity; left out while taps follow the gesture settings.
+  if (customTapZones) {
+    JsonArray zones = doc["tapZones"].to<JsonArray>();
+    for (const uint8_t cell : tapZones) zones.add(cell);
+  }
   if (keyboardLayouts != 0) {
     doc["keyboardLayouts"] = keyboardLayouts;
   }
@@ -321,6 +385,23 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   }
 
   // Absent means unconfigured, which is the default.
+  customTapZones = false;
+  tapZones = tap_zones::DEFAULTS;
+  if (doc["tapZones"].is<JsonArrayConst>()) {
+    const JsonArrayConst zones = doc["tapZones"].as<JsonArrayConst>();
+    tap_zones::Grid loaded{};
+    bool ok = zones.size() == loaded.size();
+    for (size_t i = 0; ok && i < loaded.size(); i++) {
+      ok = zones[i].is<uint8_t>();
+      if (ok) loaded[i] = zones[i].as<uint8_t>();
+    }
+    if (ok && tap_zones::isValid(loaded.data())) {
+      tapZones = loaded;
+      customTapZones = true;
+    } else {
+      needsResave = true;
+    }
+  }
   if (doc["keyboardLayouts"].is<uint16_t>()) {
     keyboardLayouts = doc["keyboardLayouts"].as<uint16_t>();
   }
@@ -446,4 +527,15 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
     default:
       return NOTOSANS_14_FONT_ID;
   }
+}
+
+tap_zones::Grid CrossPointSettings::currentTapZones() const {
+  if (customTapZones) return tapZones;
+  const auto taps = [](const uint8_t gesture) {
+    return gesture == TAP_AND_SWIPE || gesture == TAP_ONLY || gesture == INVERTED_TAP;
+  };
+  tap_zones::Grid grid{};
+  tap_zones::fromLegacyTaps(grid.data(), taps(pageTurnGesture), taps(previousPageGesture),
+                            pageTurnGesture == INVERTED_TAP || previousPageGesture == INVERTED_TAP);
+  return grid;
 }

@@ -79,6 +79,7 @@ class EpdFontFamily {
 
   const EpdFont* fallbackFont(Style style) const;
   const EpdFont* glyphFont(uint32_t cp, Style style) const;
+  uint32_t ownDash(uint32_t cp, Style style) const;
 
   const EpdFont* getFont(Style style) const;
 };

@@ -1,5 +1,7 @@
 #include "ReadHistory.h"
 
+#include "BookLists.h"
+
 #include <HalClock.h>
 #include <HalStorage.h>
 
@@ -18,10 +20,12 @@ struct Entry {
   std::string path;
 };
 
-std::vector<Entry> load() {
+std::vector<Entry> load(bool* ok = nullptr) {
   std::vector<Entry> list;
   std::string text;
-  if (!Storage.exists(PATH) || !Storage.readFileToString("READ", PATH, 64 * 1024, text)) return list;
+  const bool read = bookLists::readWhole(PATH, text);
+  if (ok) *ok = read;
+  if (!read) return list;
   size_t start = 0;
   while (start < text.size()) {
     size_t end = text.find('\n', start);
@@ -37,16 +41,9 @@ std::vector<Entry> load() {
 }
 
 void save(const std::vector<Entry>& list) {
-  String text;
-  for (const auto& e : list) {
-    char day[16];
-    snprintf(day, sizeof(day), "%lu\t", static_cast<unsigned long>(e.day));
-    text += day;
-    text += e.path.c_str();
-    text += "\n";
-  }
-  Storage.ensureDirectoryExists("/.crosspoint");
-  Storage.writeFile(PATH, text);
+  std::string text;
+  for (const auto& e : list) text += std::to_string(e.day) + "\t" + e.path + "\n";
+  bookLists::writeWhole(PATH, text);
 }
 
 uint32_t today() {
@@ -57,7 +54,11 @@ uint32_t today() {
 }  // namespace
 
 void recordFinish(const std::string& path) {
-  auto list = load();
+  bookLists::setRereading(path, false);
+  bookLists::setOpenedPercent(path, 100);
+  bool ok = false;
+  auto list = load(&ok);
+  if (!ok) return;
   const uint32_t day = today();
   for (const auto& e : list)
     if (e.path == path && e.day == day) return;
@@ -75,17 +76,6 @@ int finishesBefore(const std::string& path, const uint32_t ymd) {
   int n = 0;
   for (const auto& e : load()) n += e.path == path && e.day < ymd;
   return n;
-}
-
-void renamePath(const std::string& from, const std::string& to) {
-  auto list = load();
-  bool changed = false;
-  for (auto& e : list)
-    if (e.path == from) {
-      e.path = to;
-      changed = true;
-    }
-  if (changed) save(list);
 }
 
 std::string ordinal(const int n) {

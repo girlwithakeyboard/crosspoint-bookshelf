@@ -8,6 +8,7 @@
 #include "EndOfBookOptions.h"
 #include "ReaderSession.h"
 #include "activities/Activity.h"
+#include "util/TapZones.h"
 
 class ReaderActivity : public Activity {
   friend class ActivityManager;  // turns pages for a Bluetooth remote (ActivityManager::remoteTurn)
@@ -54,12 +55,20 @@ class ReaderActivity : public Activity {
   virtual bool remoteShortcut(bool /*readerMenu*/) { return false; }
   virtual bool isAtEndOfBook() const = 0;
   virtual void onReturnFromEndOfBook() {}
+  virtual void onReadAgain() {}
 
   virtual void renderBook() = 0;
+  // Text settings this book keeps for itself, before its font is loaded.
+  virtual void applyBookText() {}
   virtual void applyInitialOrientation();
   virtual void onEndOfBookRendered() {}
 
   bool handleBackNavigation();
+  // Runs the tapped grid cell's action when it is not a page turn or menu open
+  // (those use the regular touch paths). True when the tap was consumed.
+  bool handleTapZone(bool rtlBook = false);
+  // Per-reader actions; the base handles Back and Refresh.
+  virtual bool onTapZoneAction(tap_zones::Action action);
   /** True while the end-of-book suggestion menu is on screen and owning input. */
   bool endOfBookMenuActive() const;
   /** True while a toolbar, panel or menu over the page owns the device keys: a remote turn is refused. */

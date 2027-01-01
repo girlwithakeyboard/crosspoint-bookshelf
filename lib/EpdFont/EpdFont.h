@@ -17,6 +17,9 @@ class EpdFont {
 
   // Picks the face for cp. When neither font covers cp, omits it if omitMissing is true,
   // otherwise routes to the face that can draw the replacement glyph.
+  // A reading font without long dashes draws them as its own hyphen, which suits it
+  // better than a dash borrowed from another font. Returns cp when nothing changes.
+  uint32_t ownDash(uint32_t cp, const EpdFont* fallback, bool omitMissing) const;
   const EpdFont* fontForCodepoint(uint32_t cp, const EpdFont* fallback, bool omitMissing = true) const;
 
   /// Like getGlyph(), but supplies metrics for missing solid block symbols.

@@ -34,6 +34,7 @@ void EpdFont::getTextBounds(const char* string, const int startX, const int star
       cp = applyLigatures(cp, string);
     }
 
+    cp = ownDash(cp, fallback, omitMissing);
     EpdGlyph solidFallback;
     const EpdFont* face = fontForCodepoint(cp, fallback, omitMissing);
     if (fallback && !face) continue;
@@ -224,6 +225,11 @@ uint32_t EpdFont::applyLigatures(uint32_t cp, const char*& text) const {
     cp = lig;
   }
   return cp;
+}
+
+uint32_t EpdFont::ownDash(const uint32_t cp, const EpdFont* fallback, const bool omitMissing) const {
+  if (cp < 0x2010 || cp > 0x2015 || !fallback || omitMissing) return cp;
+  return !hasCodepoint(cp) && hasCodepoint('-') ? '-' : cp;
 }
 
 const EpdFont* EpdFont::fontForCodepoint(const uint32_t cp, const EpdFont* fallback, const bool omitMissing) const {
