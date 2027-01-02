@@ -16,19 +16,41 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 
 ## What's in it
 
+- **Bookshelf home:** your folders become shelves, with your books as spines and your favourites face-out.
+- **Now Reading card:** cover, description, progress and time left.
+- **Collections:** make your own, or let your series group themselves.
+- **Your own tabs:** rename them, move them and choose what they show.
+- **Reading calendar:** what you read each day, and your streak.
+- **Fonts per book:** give one book its own font, size and spacing.
+- **Reader extras:** ruled lines, bold text levels, tap zones, custom footers and more.
+
+Some features are [different on the X3 and X4](#x3-x4-and-metalio-e-ink-4).
+
+<details>
+<summary><b>See everything</b></summary>
+
+#### Home and shelves
+
 - **Bookshelf home:** your folders become shelves (folder tabs include their sub-folders), with books shown as spines. Favourites and the book you're reading sit face-out with their covers. Opened a book by accident? It stays a spine unless you actually turn a page.
 - **Tap to preview:** tap a spine to show that book on the Now Reading card, then tap it again to open it. Tap the book you're reading to switch back.
 - **Now Reading card:** cover, description, progress and time left in the book.
-- **Recent and Collections tabs:** your latest books, and your collections as stacks. Open a collection to see a series in order, with its book numbers.
-- **Make your own collections:** hold any book and choose **Add to collection**. A book can be in more than one, and no files are moved. Hold a collection to rename it, delete it or add it as a tab. To add lots at once, hold a book, choose **Select several**, tick the books you want and tap **Add to**.
-- **Series as collections:** every series with two or more books gets its own stack, from the book's own series details, so books all in one folder can still be grouped (**Settings → Display → Series as Collections**).
-- **Make the tabs yours:** hold any tab to edit it, like in AndyHazz's plugin. Rename it, choose what it shows (all books, recent, collections, favourites, reading, finished, unread or one folder), pick spines, covers or a list, change the sort (folder, series, title, author, last read or recently added), move it left or right, hide it, or add new tabs (up to five show at once).
+- **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened, add it to a collection or see its info. Finished books also get **Read again**.
 - **Rename shelves:** tap a shelf's name tag, or hold a collection, to give it a new name. Your folders on the SD card stay as they are. You can also add a folder as its own tab from there.
 - **Home screen clock:** at the top of the screen, next to the battery, in the Now Reading card, or off (**Settings → Display → Home Screen Clock**). It's at the top of the screen by default. Set it to **Off** if you prefer the old look.
 - **Home screen text:** choose Garamond, Sans or **My UI Font**, which uses any font on your card (pick it in **Settings → Display → UI Font**). Set the size to Small, Standard or Large, and hide the book description if you like (**Settings → Display**).
 - **Jump A to Z:** tap the page number at the bottom to jump straight to a letter. Great for big libraries.
-- **Browse Files** from the ☰ menu, to find any file on your card.
 - **Finished ticks:** finished books get a tick on their spine, and face-out books get a round tick badge that matches the favourite heart.
+- **Browse Files** from the ☰ menu, to find any file on your card.
+
+#### Tabs and collections
+
+- **Recent and Collections tabs:** your latest books, and your collections as stacks. Open a collection to see a series in order, with its book numbers.
+- **Make your own collections:** hold any book and choose **Add to collection**. A book can be in more than one, and no files are moved. Hold a collection to rename it, delete it or add it as a tab. To add lots at once, hold a book, choose **Select several**, tick the books you want and tap **Add to**.
+- **Series as collections:** every series with two or more books gets its own stack, from the book's own series details, so books all in one folder can still be grouped (**Settings → Display → Series as Collections**).
+- **Make the tabs yours:** hold any tab to edit it, like in AndyHazz's plugin. Rename it, choose what it shows (all books, recent, collections, favourites, reading, finished, unread or one folder), pick spines, covers or a list, change the sort (folder, series, title, author, last read or recently added), move it left or right, hide it, or add new tabs (up to five show at once).
+
+#### Reading
+
 - **Text settings in the reader:** tap the middle of the page, then **T**, to change font, font size, line spacing, alignment, margins and Bold Text without leaving the book. The page changes as you pick.
 - **Fonts per book:** give one book its own font, size, line spacing, margins and bold. Tap **T** and turn on **Just this book**, and your other books stay the same.
 - **Fonts with missing characters:** if your font doesn't have a character, like "…", Bookshelf borrows it from the built-in font instead of showing a box.
@@ -38,15 +60,22 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 - **Footer:** tap the bottom middle of a page to switch between your status bar, time left, page and chapter, or nothing. Prefer just your own status bar? Turn off **Tap Bottom to Change Footer** (**Settings → Reader**).
 - **Tap zones:** choose what tapping each part of the page does, like turning the page, opening text settings or closing the book (**Settings → Controls → Taps and gestures → Tap Zones**).
 - **Light swipes:** slide up or down along the left edge of the page for brightness, or the right edge for warmth, while the light is on. Turn it on in **Settings → Controls → Taps and gestures → Edge Swipes for Light**.
-- **Shuffle sleep screen:** picks your custom images or the transparent overlay at random each time (**Settings → Display → Sleep Screen**).
 - **Clock on Page:** turn off the clock at the top of reading pages for a full page of text (Text panel, or **Settings → Reader**).
-- **Long-press a book** to open it, favourite it, mark it as finished, mark it as unopened, add it to a collection or see its info. Finished books also get **Read again**.
-- **Reading calendar:** time read each day, days read and your streak, with a day view. Days with more than one book show them stacked.
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, tap the bottom-left corner to turn the light on or off, tap the top-right corner to bookmark (with a dog-ear), pinch to change text size, warmer light in the evening, and a 12-hour clock option without AM/PM (**Settings → System → Clock → Clock Format**).
+
+#### Calendar and finished books
+
+- **Reading calendar:** time read each day, days read and your streak, with a day view. Days with more than one book show them stacked.
 - **End-of-book menu:** next in series, mark as read, favourite, back to the book, read again or back home.
 - **Re-read tracking**, adds a tag whenever you re-read a book!
-- **Button navigation (X3 and X4):** move around the shelves with the buttons, with little sideways books as the button labels. Prefer the original labels, or none? Change them in **Settings → Display → Button Labels**.
+
+#### Settings and sleep screen
+
+- **Shuffle sleep screen:** picks your custom images or the transparent overlay at random each time (**Settings → Display → Sleep Screen**).
 - **Shelf Greys setting:** fast updates with no flashing by default, or true greys if you don't mind the refresh.
+- **Button navigation (X3 and X4):** move around the shelves with the buttons, with little sideways books as the button labels. Prefer the original labels, or none? Change them in **Settings → Display → Button Labels**.
+
+</details>
 
 ## Updates over Wi-Fi
 
