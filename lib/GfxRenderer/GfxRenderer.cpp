@@ -2057,6 +2057,19 @@ bool GfxRenderer::glyphIntersectsStrip(int x0, int y0, int x1, int y1) const {
   return !(maxY < _stripY0 || minY >= _stripY0 + _stripRows);
 }
 
+void GfxRenderer::invertRect(const int x, const int y, const int w, const int h) const {
+  if (!frameBuffer) return;
+  const int x1 = std::min(x + w, getScreenWidth()), y1 = std::min(y + h, getScreenHeight());
+  for (int ly = std::max(0, y); ly < y1; ++ly) {
+    for (int lx = std::max(0, x); lx < x1; ++lx) {
+      int px = 0, py = 0;
+      rotateCoordinates(orientation, lx, ly, &px, &py, panelWidth, panelHeight);
+      if (px < 0 || px >= panelWidth || py < 0 || py >= panelHeight) continue;
+      frameBuffer[static_cast<uint32_t>(py) * panelWidthBytes + px / 8] ^= static_cast<uint8_t>(0x80u >> (px & 7));
+    }
+  }
+}
+
 void GfxRenderer::invertScreen() const {
   for (uint32_t i = 0; i < frameBufferSize; i++) {
     frameBuffer[i] = ~frameBuffer[i];

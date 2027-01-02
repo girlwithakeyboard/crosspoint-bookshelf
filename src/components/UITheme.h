@@ -45,6 +45,11 @@ class UITheme {
   static bool hasCoverGridHome();
   // Bookshelf home: the cover home drawn as a Now Reading card above cover shelves.
   static bool isBookshelfHome();
+  // Readers without PSRAM (X3, X4) get the bookshelf with a shorter book list.
+  static bool supportsBookshelf();
+  static bool smallBookshelf() { return !supportsCoverGrid(); }
+  // The X4 has no clock chip, so nothing can be dated there: no calendar, no time.
+  static bool withoutClock();
   static void drawCoverGridHome(CoverGridHomeUi& home);
   void reload();
   void setTheme(CrossPointSettings::UI_THEME type);

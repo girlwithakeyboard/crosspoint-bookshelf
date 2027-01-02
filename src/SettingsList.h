@@ -284,7 +284,8 @@ inline std::vector<StrId> homeThemeValues() {
                                      StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID,
                                      StrId::STR_THEME_BOOKSHELF};
   // Cover Grid and Bookshelf both need PSRAM for their cover cache.
-  const size_t count = UITheme::supportsCoverGrid() ? std::size(VALUES) : std::size(VALUES) - 2;
+  // (The small bookshelf does without; Cover Grid is then listed but shows as Lyra.)
+  const size_t count = UITheme::supportsBookshelf() ? std::size(VALUES) : std::size(VALUES) - 2;
   return {VALUES, VALUES + count};
 }
 

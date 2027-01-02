@@ -45,8 +45,10 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   // crosspoint-bookshelf-<board>.bin. Other boards find none and report no update.
   char assetName[64];
   const std::string board(board_tag::boardName(), board_tag::boardNameLen());
-  if (board == "eego_a4" || board == "x4pro" || board == "picco") {
+  if (board == "eego_a4" || board == "x4pro" || board == "picco" || board == "metalio_eink4") {
     snprintf(assetName, sizeof(assetName), "crosspoint-bookshelf-%s.bin", board.c_str());
+  } else if (board == "x4") {  // one build for both the X3 and the X4
+    snprintf(assetName, sizeof(assetName), "%s", "crosspoint-bookshelf-x3-x4.bin");
   } else {
     snprintf(assetName, sizeof(assetName), "%s", "no-asset-for-this-board");
   }

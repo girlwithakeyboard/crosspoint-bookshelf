@@ -276,6 +276,8 @@ class GfxRenderer {
   // Repaint a B/W rectangle over retained gray pixels; false means the caller must use its normal paint.
   bool displayRetainedGrayscaleOverlay(int x, int y, int width, int height, bool restore = false) const;
   void invertScreen() const;
+  // Flips every pixel of an area (logical coordinates); doing it twice puts it back.
+  void invertRect(int x, int y, int w, int h) const;
   void clearScreen(uint8_t color = 0xFF) const;
   void getOrientedViewableTRBL(int* outTop, int* outRight, int* outBottom, int* outLeft) const;
 

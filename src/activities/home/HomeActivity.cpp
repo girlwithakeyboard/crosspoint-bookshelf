@@ -645,7 +645,7 @@ void HomeActivity::render(RenderLock&&) {
     }
     renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
                                                                    : HalDisplay::FAST_REFRESH);
-    renderer.setDitherImagesInBw(false);
+  renderer.setDitherImagesInBw(false);
     firstRenderDone = true;
     return;
   }
@@ -856,7 +856,11 @@ void HomeActivity::loadShelfLibrary() {
   }
   std::vector<BookshelfHomeUi::Book> books;
   std::vector<std::string> groups;
-  const uint16_t total = std::min<uint16_t>(index.bookCount(), BookshelfHomeUi::MAX_BOOKS);
+  // Without PSRAM only so many books fit: the ones read lately and the
+  // favourites first, then the rest by title. Library still has every book.
+  const bool small = UITheme::smallBookshelf();
+  const size_t maxBooks = small ? BookshelfHomeUi::MAX_BOOKS_SMALL : BookshelfHomeUi::MAX_BOOKS;
+  const uint16_t total = std::min<size_t>(index.bookCount(), maxBooks);
   books.reserve(total);
   const auto& recents = RECENT_BOOKS.getBooks();
   const auto favourites = BookshelfHomeUi::loadFavourites();
@@ -866,13 +870,20 @@ void HomeActivity::loadShelfLibrary() {
     const uint16_t ordinal = index.ordinalForRow(library::SortOrder::RecentDesc, row);
     if (ordinal < addedRank.size()) addedRank[ordinal] = static_cast<int16_t>(std::min<int>(row, 30000));
   }
-  for (uint16_t row = 0; row < index.bookCount() && books.size() < BookshelfHomeUi::MAX_BOOKS; ++row) {
+  const bool tooMany = index.bookCount() > maxBooks;
+  const auto wanted = [&](const std::string& path) {
+    return std::any_of(recents.begin(), recents.end(), [&](const RecentBook& r) { return r.path == path; }) ||
+           std::find(favourites.begin(), favourites.end(), path) != favourites.end();
+  };
+  for (int pass = tooMany ? 0 : 1; pass < 2; ++pass)
+  for (uint16_t row = 0; row < index.bookCount() && books.size() < maxBooks; ++row) {
     BookshelfHomeUi::Book book;
     const uint16_t ordinal = index.ordinalForRow(library::SortOrder::TitleAsc, row);
     if (!index.readRecord(ordinal, record) || !index.readPath(record, book.path)) {
       index.clearIoFailed();
       continue;
     }
+    if (tooMany && wanted(book.path) != (pass == 0)) continue;
     if (!index.readTitle(record, book.title) && !index.readName(record, book.title)) continue;
     index.readAuthor(record, book.author);
     cutUtf8(book.author, 48);
@@ -899,7 +910,7 @@ void HomeActivity::loadShelfLibrary() {
     book.favourite = std::find(favourites.begin(), favourites.end(), book.path) != favourites.end();
     books.push_back(std::move(book));
   }
-  loadSeriesInfo(books);
+  if (!small) loadSeriesInfo(books);  // opens every book once; too much here
   std::unordered_map<std::string, size_t> byPath;
   byPath.reserve(books.size());
   for (size_t i = 0; i < books.size(); ++i) byPath.emplace(books[i].path, i);
@@ -997,7 +1008,15 @@ void HomeActivity::loadShelfLibrary() {
 void HomeActivity::renderShelf() {
   // Real greys need the panel's full grey refresh, which flashes on every
   // change; unless Shelf Greys is on, draw them as a dither with fast refresh.
-  const bool grayPanel = SETTINGS.shelfTrueGreys &&
+  // Only the frame moved: everything else on the screen stands.
+  if (std::exchange(focusMoved, false) && firstRenderDone && !shelfUi->coversPending()) {
+    shelfUi->moveFocusFrame();
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    ++fastSinceClean;
+    lastFastMs = millis();
+    return;
+  }
+  const bool grayPanel = SETTINGS.shelfTrueGreys && !UITheme::smallBookshelf() &&
                          renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
   shelfUi->setShading(grayPanel ? BookshelfHomeUi::Shading::TrueGrayBw : BookshelfHomeUi::Shading::Dither);
   // Grey covers in a plain B/W frame: as an ordered dither, not solid black.
@@ -1012,6 +1031,11 @@ void HomeActivity::renderShelf() {
     shelfUi->loadCovers([&](RecentBook& book, int height) { loadGridCover(book, height, showingLoading, popupRect); });
     renderer.clearScreen();
     shelfUi->renderUi();
+  }
+  if (BookshelfHomeUi::usesFocus()) {
+    const auto labels = mappedInput.mapLabels(shelfUi->backCloses() ? tr(STR_BACK) : !hasContinueReading ? "" : tr(STR_RESUME),
+                                              tr(STR_SELECT), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }
   // Real greys where the panel has them (spines, shelves, shadows): the frame
   // is drawn once per grey plane and shown with the panel's grey waveform.
@@ -1060,6 +1084,11 @@ bool HomeActivity::loopShelf() {
     const bool input = mappedInput.wasReleased(MappedInputManager::Button::Back) ||
                        mappedInput.wasReleased(MappedInputManager::Button::Up) ||
                        mappedInput.wasReleased(MappedInputManager::Button::Down) ||
+                       mappedInput.wasReleased(MappedInputManager::Button::Left) ||
+                       mappedInput.wasReleased(MappedInputManager::Button::Right) ||
+                       mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+                       (BookshelfHomeUi::usesFocus() && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+                        mappedInput.getHeldTime() >= 600) ||
                        mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None ||
                        mappedInput.wasScreenTouchDown(x, y) || mappedInput.wasScreenTouchReleased() ||
                        mappedInput.wasScreenLongPress(x, y);
@@ -1081,7 +1110,12 @@ bool HomeActivity::loopShelf() {
   switch (result.command) {
     case BookshelfHomeUi::Command::None:
       break;
+    case BookshelfHomeUi::Command::FocusMove:
+      focusMoved = true;
+      requestUpdate();
+      break;
     case BookshelfHomeUi::Command::Redraw:
+      focusMoved = false;
       requestUpdate();
       break;
     case BookshelfHomeUi::Command::OpenBook:

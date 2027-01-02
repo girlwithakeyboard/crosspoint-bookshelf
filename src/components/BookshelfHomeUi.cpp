@@ -487,7 +487,8 @@ void BookshelfHomeUi::draw(UiScreen& screen) {
   coverCache.prepare();
   const int W = renderer.getScreenWidth();
   const int H = renderer.getScreenHeight();
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, false);
+  spots.clear();
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, usesFocus());
   const int corner = BoardConfig::ACTIVE.cornerRadius;
   const int left = std::max<int>(safe.x, corner / 2) + 10;
   const int right = std::min<int>(safe.x + safe.width, W - corner / 2) - 10;
@@ -542,26 +543,29 @@ void BookshelfHomeUi::draw(UiScreen& screen) {
   }
   if (overlayOpen()) {
     overlayHits = true;
+    // Menus keep clear of the button labels where there are any.
+    const int OH = usesFocus() ? std::min(H, safe.y + safe.height) : H;
     // A tap anywhere outside the open menu or panel closes it (the calendar
     // fills the screen and has its own Close button).
     addHit(screen, rect(0, 0, W, H), calendarOpen ? MENU_ITEM : MENU, calendarOpen ? 39 : 1,
            fui::InputDefault | fui::InputLongPress);
     if (calendarOpen) {
       if (calDay != 0) {
-        drawDay(screen, rect(0, 0, W, H));
+        drawDay(screen, rect(0, 0, W, OH));
       } else {
-        drawCalendar(screen, rect(0, 0, W, H));
+        drawCalendar(screen, rect(0, 0, W, OH));
       }
     }
     if (menuOpen) drawMenu(screen, pagerRect);
-    if (tabEdit >= 0 && pick == Pick::None) drawTabEditor(screen, rect(0, 0, W, H));
-    if (pick != Pick::None) drawPicker(screen, rect(0, 0, W, H));
-    if (groupMenu >= 0) drawGroupMenu(screen, rect(0, 0, W, H));
-    if (letterOpen) drawLetters(screen, rect(0, 0, W, H));
-    if (bookMenu >= 0 && !infoOpen) drawBookMenu(screen, rect(0, 0, W, H));
+    if (tabEdit >= 0 && pick == Pick::None) drawTabEditor(screen, rect(0, 0, W, OH));
+    if (pick != Pick::None) drawPicker(screen, rect(0, 0, W, OH));
+    if (groupMenu >= 0) drawGroupMenu(screen, rect(0, 0, W, OH));
+    if (letterOpen) drawLetters(screen, rect(0, 0, W, OH));
+    if (bookMenu >= 0 && !infoOpen) drawBookMenu(screen, rect(0, 0, W, OH));
     if (infoOpen) drawBookInfo(screen, rect(left, top, width, bottom - top));
     overlayHits = false;
   }
+  if (usesFocus()) settleFocus();
 }
 
 void BookshelfHomeUi::drawEmptyHero(UiScreen& screen, const fui::Rect r) {
@@ -590,7 +594,182 @@ void BookshelfHomeUi::addHit(UiScreen& screen, const fui::Rect r, const int acti
                              const uint16_t mask) {
   // While a menu or panel is open only its own controls take taps.
   if (overlayOpen() && !overlayHits) return;
+  if (usesFocus()) addSpot(r, action, value, (mask & fui::InputLongPress) != 0);
   screen.frame().hit(r, static_cast<fui::ActionId>(action), static_cast<int16_t>(value), mask);
+}
+
+bool BookshelfHomeUi::usesFocus() { return !BoardConfig::hasTouch(); }
+
+bool BookshelfHomeUi::FocusSpot::isBook() const { return action == SHELF; }
+
+int BookshelfHomeUi::overlayLayer() const {
+  if (!overlayOpen()) return 0;
+  return 1 + (menuOpen ? 1 : 0) + (calendarOpen ? 2 : 0) + (calDay != 0 ? 4 : 0) + (bookMenu >= 0 ? 8 : 0) +
+         (infoOpen ? 16 : 0) + (tabEdit >= 0 ? 32 : 0) + (static_cast<int>(pick) * 64) + (groupMenu >= 0 ? 2048 : 0) +
+         (letterOpen ? 4096 : 0);
+}
+
+void BookshelfHomeUi::addSpot(const fui::Rect r, const int action, const int value, const bool hold, const int book) {
+  // Not places to stop at: the screen behind a menu, a card's empty space, the
+  // jump-to-end arrows and the shelf name tags.
+  if (r.width >= renderer.getScreenWidth() && r.height >= renderer.getScreenHeight()) return;
+  if (action == MENU_ITEM && (value == 57 || value == 39)) return;
+  if (action == PAGER && (value == 0 || value == 3)) return;
+  if (action == TAB && value >= LABEL_BASE) return;
+  if (action == SHELF && value < SHELVES && book < 0) {
+    // A shelf: one stop for each book on it.
+    for (const auto& item : rows[value].items)
+      addSpot(rect(item.x, rows[value].base - item.height, item.width, item.height), action, value, hold, item.book);
+    return;
+  }
+  if (action == MENU_ITEM && value == 33) {
+    // The month: one stop for each day with reading.
+    for (size_t d = 0; d < calDays.size(); ++d) {
+      if (calDays[d].seconds < 60) continue;
+      const int cell = calFirst + static_cast<int>(d);
+      spots.push_back(FocusSpot{rect(calGX + cell % 7 * calCellW, calGY + cell / 7 * calCellH, calCellW, calCellH), action,
+                                value, static_cast<int>(d), false});
+    }
+    return;
+  }
+  if (action == TAB) tabsY = r.y, tabsHeight = r.height;
+  spots.push_back(FocusSpot{r, action, value, book, hold});
+}
+
+void BookshelfHomeUi::settleFocus() {
+  // Rows top to bottom (things on a row share their lower edge), then left to right.
+  constexpr int SAME_ROW = 14;
+  std::stable_sort(spots.begin(), spots.end(),
+                   [](const FocusSpot& a, const FocusSpot& b) { return a.rect.bottom() < b.rect.bottom(); });
+  for (size_t i = 0; i < spots.size();) {
+    size_t j = i + 1;
+    while (j < spots.size() && spots[j].rect.bottom() - spots[i].rect.bottom() <= SAME_ROW) ++j;
+    std::stable_sort(spots.begin() + i, spots.begin() + j,
+                     [](const FocusSpot& a, const FocusSpot& b) { return a.rect.x < b.rect.x; });
+    i = j;
+  }
+  framed = fui::Rect{};
+  const int layer = overlayLayer();
+  if (layer != focusLayer) {
+    if (focusLayer == 0) focusUnder = focus;
+    // A menu starts on its first line; closing it goes back to where you were.
+    focus = layer == 0 ? focusUnder : spots.empty() ? FocusSpot{} : spots.front();
+    focusLayer = layer;
+  }
+  if (spots.empty()) return;
+  const FocusSpot* at = nullptr;
+  if (focusWant == FocusWant::FirstBook) {
+    for (const auto& s : spots)
+      if (s.isBook()) { at = &s; break; }
+  } else if (focusWant == FocusWant::LastBook) {
+    for (const auto& s : spots)
+      if (s.isBook()) at = &s;
+  }
+  focusWant = FocusWant::Keep;
+  if (!at)
+    for (const auto& s : spots)
+      if (s.same(focus)) { at = &s; break; }
+  if (!at) {
+    // What it was on is gone: the nearest thing to it, or the card to begin with.
+    const auto mid = [](const fui::Rect& r) { return std::pair<int, int>{r.x + r.width / 2, r.bottom()}; };
+    int best = INT32_MAX;
+    const auto from = mid(focus.rect);
+    for (const auto& s : spots) {
+      const auto to = mid(s.rect);
+      const int d = std::abs(to.first - from.first) + 3 * std::abs(to.second - from.second);
+      if (d < best) best = d, at = &s;
+    }
+    if (focus.rect.width == 0) at = &spots.front();
+  }
+  focus = *at;
+  framed = focus.rect;
+  flipFrame(framed);
+}
+
+void BookshelfHomeUi::flipFrame(const fui::Rect r) const {
+  // Flipping the pixels shows on black, white and dots alike, and doing it
+  // again takes the frame away.
+  if (r.width <= 0) return;
+  constexpr int T = 4;
+  // Tabs and menu lines touch each other, so their frame sits inside.
+  if ((r.y == tabsY && r.height == tabsHeight) || (focusLayer > 0 && r.width > r.height * 2)) {
+    const int x = r.x + 5, y = r.y + 5, w = r.width - 9, h = r.height - 10;
+    renderer.invertRect(x, y, w, 3);
+    renderer.invertRect(x, y + h - 3, w, 3);
+    renderer.invertRect(x, y + 3, 3, h - 6);
+    renderer.invertRect(x + w - 3, y + 3, 3, h - 6);
+    return;
+  }
+  const int x = std::max(0, r.x - T), y = std::max(0, r.y - T);
+  const int x1 = std::min(renderer.getScreenWidth(), r.x + r.width + T);
+  const int y1 = std::min(renderer.getScreenHeight(), r.y + r.height + T);
+  renderer.invertRect(x, y, x1 - x, T);
+  renderer.invertRect(x, y1 - T, x1 - x, T);
+  renderer.invertRect(x, y + T, T, y1 - y - 2 * T);
+  renderer.invertRect(x1 - T, y + T, T, y1 - y - 2 * T);
+}
+
+void BookshelfHomeUi::moveFocusFrame() {
+  flipFrame(framed);
+  framed = focus.rect;
+  flipFrame(framed);
+}
+
+BookshelfHomeUi::Result BookshelfHomeUi::pollButtons(const MappedInputManager& input, bool& press, bool& hold) {
+  using Button = MappedInputManager::Button;
+  Result result;
+  if (spots.empty()) return result;
+  // A hold acts while the button is still down, and then ignores letting go.
+  if (focus.hold && input.wasLongPressed(Button::Confirm, 600)) {
+    press = hold = true;
+    return result;
+  }
+  if (input.wasReleased(Button::Confirm)) {
+    press = true;
+    return result;
+  }
+  const int dx = input.wasReleased(Button::Right) ? 1 : input.wasReleased(Button::Left) ? -1 : 0;
+  const int dy = input.wasReleased(Button::Down) ? 1 : input.wasReleased(Button::Up) ? -1 : 0;
+  if (dx == 0 && dy == 0) return result;
+  const int n = static_cast<int>(spots.size());
+  int at = 0;
+  for (int i = 0; i < n; ++i)
+    if (spots[i].same(focus)) at = i;
+  const auto sameRow = [&](int a, int b) { return std::abs(spots[a].rect.bottom() - spots[b].rect.bottom()) <= 14; };
+  int to = at;
+  if (dx != 0) {
+    const int next = at + dx;
+    const bool book = spots[at].isBook();
+    if (next >= 0 && next < n && (sameRow(at, next) || (book && spots[next].isBook()))) {
+      to = next;  // along the row, and from one shelf on to the next
+    } else if (book && !overlayOpen() && viewPage() + dx >= 0 && viewPage() + dx < viewPageCount()) {
+      pageBy(dx);
+      focusWant = dx > 0 ? FocusWant::FirstBook : FocusWant::LastBook;
+      result.command = Command::Redraw;
+      return result;
+    } else {
+      // Round to the row's other end.
+      while (to - dx >= 0 && to - dx < n && sameRow(at, to - dx)) to -= dx;
+    }
+  } else {
+    int row = at;
+    while (row >= 0 && row < n && sameRow(at, row)) row += dy;
+    if (row < 0) row = n - 1;
+    if (row >= n) row = 0;
+    const int mid = spots[at].rect.x + spots[at].rect.width / 2;
+    int best = INT32_MAX;
+    for (int i = 0; i < n; ++i) {
+      if (!sameRow(row, i)) continue;
+      // Inside it, or how far outside it.
+      const auto& r = spots[i].rect;
+      const int d = mid < r.x ? r.x - mid : mid > r.x + r.width ? mid - r.x - r.width : 0;
+      if (d < best) best = d, to = i;
+    }
+  }
+  if (to == at) return result;
+  focus = spots[to];
+  result.command = Command::FocusMove;
+  return result;
 }
 
 void BookshelfHomeUi::drawHeart(UiScreen& screen, const int cx, const int cy, const int r) {
@@ -1201,7 +1380,8 @@ void BookshelfHomeUi::drawMenu(UiScreen& screen, const fui::Rect anchor) {
   const char* items[5] = {tr(STR_READING_CALENDAR), tr(STR_BROWSE_FILES), tr(STR_FILE_TRANSFER),
                           tr(STR_SETTINGS_TITLE), tr(STR_PLUGINS)};
   const int values[5] = {5, 6, 0, 1, 2};
-  const int count = hasPlugins ? 5 : 4;
+  const int first = UITheme::withoutClock() ? 1 : 0;  // no calendar without a clock
+  const int count = (hasPlugins ? 5 : 4) - first;
   const int rowH = 52;
   const int w = 240;
   const int h = rowH * count + 8;
@@ -1214,8 +1394,8 @@ void BookshelfHomeUi::drawMenu(UiScreen& screen, const fui::Rect anchor) {
   for (int i = 0; i < count; ++i) {
     const fui::Rect row = rect(x + 4, y + 4 + i * rowH, w - 8, rowH);
     if (i > 0) renderer.fillRect(row.x + 8, row.y, row.width - 16, 1, true);
-    t.text(rect(row.x + 16, row.y + (rowH - lh) / 2, row.width - 24, lh), items[i], style(FONT_UI));
-    addHit(screen, row, MENU_ITEM, values[i]);
+    t.text(rect(row.x + 16, row.y + (rowH - lh) / 2, row.width - 24, lh), items[first + i], style(FONT_UI));
+    addHit(screen, row, MENU_ITEM, values[first + i]);
   }
 }
 
@@ -1224,7 +1404,19 @@ void BookshelfHomeUi::drawMenu(UiScreen& screen, const fui::Rect anchor) {
 BookshelfHomeUi::Result BookshelfHomeUi::poll(const MappedInputManager& input) {
   Result result;
   hasPending = false;
-  const auto touch = routeTouch(input, /*withLongPress=*/true);
+  auto touch = routeTouch(input, /*withLongPress=*/true);
+  if (usesFocus()) {
+    bool press = false, hold = false;
+    const Result moved = pollButtons(input, press, hold);
+    if (!press) return moved;
+    pendingAction = focus.action;
+    pendingValue = focus.value;
+    hasPending = true;
+    touch.snap.touchReleased = true;
+    touch.snap.longPress = hold;
+    touch.snap.touchX = static_cast<int16_t>(focus.rect.x + focus.rect.width / 2);
+    touch.snap.touchY = static_cast<int16_t>(focus.rect.y + focus.rect.height / 2);
+  }
   if (hasPending && touch.snap.touchReleased) {
     const int value = pendingValue;
     const bool hold = touch.snap.longPress;
@@ -1662,6 +1854,7 @@ BookshelfHomeUi::Result BookshelfHomeUi::gridTap(const int cell, const bool hold
     } else {
       openGroup = items[index];
       setView(View::Collection);
+      focusWant = FocusWant::FirstBook;
     }
     result.command = Command::Redraw;
   } else if (selecting) {

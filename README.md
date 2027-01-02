@@ -4,7 +4,11 @@ A custom build of [CrossPoint](https://github.com/crosspoint-reader/crosspoint-r
 
 ### Xteink X4 Pro and BOOX Picco (beta)
 
-**[Download the latest version](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/latest)** and use the files ending in **x4pro** or **picco**. They're only for those readers, not the X4, X3 or other models, as the bookshelf needs a touchscreen. The BOOX Picco installs differently, see [BOOX Picco](#boox-picco) below.
+**[Download the latest version](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/latest)** and use the files ending in **x4pro** or **picco**. They're only for those readers. The BOOX Picco installs differently, see [BOOX Picco](#boox-picco) below.
+
+### Xteink X3, Xteink X4 and Metalio E-Ink 4 (test version)
+
+**[Download the beta](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/tag/v1.8-beta)** and use the file ending in **x3-x4** for the Xteink X3 and X4, or **metalio_eink4** for the Metalio E-Ink 4 (the regular one, not the Plus). These have only been tested on a simulator so far, so please only try them if you're okay with reinstalling CrossPoint if something goes wrong. See [X3, X4 and Metalio E-Ink 4](#x3-x4-and-metalio-e-ink-4) below.
 
 Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought into a new Bookshelf version, so you get both through the normal update check.
 
@@ -41,6 +45,7 @@ Based on **CrossPoint 2.1.0**. When CrossPoint releases an update, it's brought 
 - **Reader extras:** time at the top of every page, a footer you cycle by tapping the bottom middle, tap the bottom-left corner to turn the light on or off, tap the top-right corner to bookmark (with a dog-ear), pinch to change text size, warmer light in the evening, and a 12-hour clock option without AM/PM (**Settings → System → Clock → Clock Format**).
 - **End-of-book menu:** next in series, mark as read, favourite, back to the book, read again or back home.
 - **Re-read tracking**, adds a tag whenever you re-read a book!
+- **Button navigation (X3 and X4):** move around the shelves with the buttons, with little sideways books as the button labels. Prefer the original labels, or none? Change them in **Settings → Display → Button Labels**.
 - **Shelf Greys setting:** fast updates with no flashing by default, or true greys if you don't mind the refresh.
 
 ## Updates over Wi-Fi
@@ -167,6 +172,23 @@ esptool --chip esp32s3 write-flash 0xE0000 crosspoint-bookshelf-picco.bin
 ```
 This writes only the app, so BOOX's startup and recovery files stay untouched.
 
+### X3, X4 and Metalio E-Ink 4
+
+1. Install CrossPoint from [crosspointreader.com](https://crosspointreader.com) if you don't have it yet.
+2. Download the `.bin` for your reader from the [beta](https://github.com/girlwithakeyboard/crosspoint-bookshelf/releases/tag/v1.8-beta) and copy it to your SD card.
+3. Go to **Settings → System → SD Card Firmware Update** and pick the file.
+4. When it restarts, go to **Settings → Display → UI Theme** and choose **Bookshelf** if your home screen doesn't look like one yet.
+
+**Using the buttons (X3 and X4):** Left and Right move along the books, the side buttons move up and down, and Select opens. Hold Select on a book for its menu. Back closes things, or opens the book you're reading.
+
+**What's different on the X3 and X4:**
+- Home shows up to 60 books to save memory, with your recent reads and favourites first. The rest are still in your Library.
+- Books aren't grouped by series yet, and there's no Shelf Greys setting.
+- Anything that needs a touchscreen or a light, like tap zones and light swipes, isn't on these.
+- The X4 doesn't have a built-in clock, so it doesn't have the reading calendar or the clock.
+
+Tried it? Please tell me how it went in [Discussions](https://github.com/girlwithakeyboard/crosspoint-bookshelf/discussions)!
+
 ### After installing
 
 **Turn on the bookshelf:** if your home screen doesn't look like a bookshelf yet, go to **Settings → Display → UI Theme** and choose **Bookshelf**. This can happen if your reader kept its old settings from the original firmware.
@@ -191,6 +213,8 @@ cd crosspoint-bookshelf
 pio run -e eego_a4-gh_release   # EEGO Reader A4
 pio run -e x4pro-gh_release     # Xteink X4 Pro
 pio run -e picco-gh_release     # BOOX Picco
+pio run -e gh_release           # Xteink X3 and X4
+pio run -e metalio_eink4-gh_release   # Metalio E-Ink 4
 ```
 
 The firmware ends up in `.pio/build/<environment>/firmware.bin`. Most of Bookshelf lives in `src/components/BookshelfHomeUi.cpp` (the home screen), with smaller changes to the reader and settings. CrossPoint's original README is in [docs/CROSSPOINT_README.md](docs/CROSSPOINT_README.md).
@@ -206,4 +230,4 @@ Bookshelf is free and always will be. If you'd like to say thanks, you can [buy 
 - This build is a separate C++ rewrite for CrossPoint and doesn't include any of the plugin's code or images (the plugin itself is AGPL-3.0).
 - EB Garamond font, SIL Open Font Licence.
 
-Only tested on the EEGO Reader A4. Use at your own risk.
+I only own the EEGO Reader A4, so that's the only one I've tested myself. Use at your own risk.

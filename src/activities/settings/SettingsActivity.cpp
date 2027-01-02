@@ -560,8 +560,10 @@ void SettingsActivity::toggleSelectedSetting() {
         }
         break;
       case SettingAction::TapZones:
+#if FREEINK_CAP_TOUCH
         startActivityForResult(std::make_unique<TapZonesSettingsActivity>(renderer, mappedInput),
                                [this](const ActivityResult&) { requestUpdate(); });
+#endif
         return;
       case SettingAction::WhatsNew:
         if (auto activity = makeUniqueNoThrow<WhatsNewActivity>(renderer, mappedInput)) {

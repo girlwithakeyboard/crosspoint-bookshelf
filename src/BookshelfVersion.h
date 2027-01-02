@@ -5,7 +5,7 @@
 #define BOOKSHELF_VERSION "1.8"
 // Where updates come from: the latest GitHub release of this repo, asset below.
 #define BOOKSHELF_RELEASES_URL "https://api.github.com/repos/girlwithakeyboard/crosspoint-bookshelf/releases/latest"
-// Each release carries crosspoint-bookshelf-<board>.bin (eego_a4, x4pro).
+// Each release carries crosspoint-bookshelf-<board>.bin (eego_a4, x4pro, picco, metalio_eink4, x3-x4).
 
 #include <cstdio>
 

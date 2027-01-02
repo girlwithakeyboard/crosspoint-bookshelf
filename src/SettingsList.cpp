@@ -3,6 +3,8 @@
 #include <array>
 #include <utility>
 
+#include "components/UITheme.h"
+
 void forEachBaseSetting(SettingVisitor visit, void* context) {
   // Load and save walk this list, so every condition here must be fixed before
   // settings load. Runtime probes belong in isHiddenOnDevice().
@@ -67,7 +69,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // applies it to every activity), so it lives in the Display category.
   emit(SettingInfo::Toggle(StrId::STR_NIGHT_MODE, &CrossPointSettings::screenInverted, "screenInverted",
                            StrId::STR_CAT_DISPLAY));
-  emit(SettingInfo::Toggle(StrId::STR_SHELF_TRUE_GREYS, &CrossPointSettings::shelfTrueGreys, "shelfTrueGreys",
+  if (!UITheme::smallBookshelf())
+    emit(SettingInfo::Toggle(StrId::STR_SHELF_TRUE_GREYS, &CrossPointSettings::shelfTrueGreys, "shelfTrueGreys",
                            StrId::STR_CAT_DISPLAY));
 
   // --- Reader ---
@@ -116,6 +119,11 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "publisherFonts", StrId::STR_CAT_READER)
            .withTextSettings());
 #endif
+  if (!BoardConfig::hasTouch())
+    emit(SettingInfo::Enum(StrId::STR_BUTTON_LABELS, &CrossPointSettings::buttonLabels,
+                           {StrId::STR_LABELS_BOOKS, StrId::STR_LABELS_ORIGINAL, StrId::STR_LABELS_NONE}, "buttonLabels",
+                           StrId::STR_CAT_DISPLAY));
+  if (!UITheme::withoutClock())
   emit(SettingInfo::Enum(StrId::STR_HOME_CLOCK, &CrossPointSettings::homeClock,
                          {StrId::STR_STATE_OFF, StrId::STR_HOME_CLOCK_TOP, StrId::STR_HOME_CLOCK_BATTERY,
                           StrId::STR_HOME_CLOCK_CARD},
@@ -163,7 +171,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          {StrId::STR_STATE_OFF, StrId::STR_SEP_DOT, StrId::STR_SEP_BAR, StrId::STR_SEP_HEART,
                           StrId::STR_SEP_STAR, StrId::STR_SEP_SPARKLE, StrId::STR_SEP_SQUIGGLE},
                          "slotSeparator", StrId::STR_CAT_READER));
-  emit(SettingInfo::Toggle(StrId::STR_PAGE_CLOCK, &CrossPointSettings::pageClock, "pageClock", StrId::STR_CAT_READER));
+  if (!UITheme::withoutClock())
+    emit(SettingInfo::Toggle(StrId::STR_PAGE_CLOCK, &CrossPointSettings::pageClock, "pageClock", StrId::STR_CAT_READER));
   emit(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
                          {StrId::STR_STATE_OFF, StrId::STR_RULED_DOTTED, StrId::STR_RULED_SOLID}, "ruledLines",
                          StrId::STR_CAT_READER));

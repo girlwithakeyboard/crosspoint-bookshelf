@@ -24,6 +24,7 @@ class HomeActivity final : public Activity {
   int fastSinceClean = 0;
   unsigned long lastFastMs = 0;
   bool settleNext = false;
+  bool focusMoved = false;  // the next draw only moves the buttons' frame
   unsigned long lastClockCheckMs = 0;
   bool hasOpdsServers = false;
   bool hasPlugins = false;

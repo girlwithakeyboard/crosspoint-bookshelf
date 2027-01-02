@@ -1,5 +1,7 @@
 #pragma once
 
+#include <BoardConfig.h>
+
 // Bookshelf's own changelog, newest first, shown by WhatsNewActivity. English
 // only, like the release notes it mirrors. Add a block for every release.
 struct ChangelogEntry {
@@ -10,9 +12,15 @@ struct ChangelogEntry {
 
 inline constexpr ChangelogEntry kBookshelfChangelog[] = {
     {"1.8", "Fonts per book", "Tap T, then turn on Just this book."},
+#if FREEINK_CAP_FRONTLIGHT
     {nullptr, "Light swipes", "Slide up or down the page edges."},
+#endif
+#if FREEINK_CAP_TOUCH
     {nullptr, "Tap zones", "Choose what tapping the page does."},
+#endif
+#if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC  // EpubReaderActivity::PRERENDER_BUILT
     {nullptr, "Faster page turns", "The next page is ready sooner."},
+#endif
     {nullptr, "Emojis as text", "Missing emojis show as :) and <3."},
     {nullptr, "Stacked calendar", "See every book you read in a day."},
     {nullptr, "Read again", "On the end screen and in the book menu."},

@@ -39,7 +39,7 @@ class BookshelfHomeUi final : public UiAppHost {
     int16_t addedRank = -1;     // 0 = newest arrival on the card
   };
 
-  enum class Command : uint8_t { None, Redraw, OpenBook, Library, Browse, Transfer, Settings, Plugins, EditText, Update };
+  enum class Command : uint8_t { None, Redraw, FocusMove, OpenBook, Library, Browse, Transfer, Settings, Plugins, EditText, Update };
   struct Result {
     Command command = Command::None;
     std::string path;   // OpenBook: the book; EditText: the text to start from
@@ -54,6 +54,7 @@ class BookshelfHomeUi final : public UiAppHost {
   static constexpr int MAX_FACE_OUT = static_cast<int>(HomeCoverCache::MAX_COVERS) - 1;
   // Big libraries: the book list lives in PSRAM (see HomeActivity::loadShelfLibrary).
   static constexpr size_t MAX_BOOKS = 2000;
+  static constexpr size_t MAX_BOOKS_SMALL = 60;  // no PSRAM (X3, X4)
 
   explicit BookshelfHomeUi(GfxRenderer& renderer);
 
@@ -283,6 +284,28 @@ class BookshelfHomeUi final : public UiAppHost {
   void drawMenu(UiScreen& screen, freeink::ui::Rect anchor);
   void drawStar(UiScreen& screen, int cx, int cy, int r, bool filled);
   void drawHeart(UiScreen& screen, int cx, int cy, int r);
+  struct FocusSpot {
+    freeink::ui::Rect rect{};
+    int action = 0;
+    int value = 0;
+    int book = -1;  // a book on a shelf
+    bool hold = false;
+    bool isBook() const;
+    bool same(const FocusSpot& o) const { return action == o.action && value == o.value && book == o.book; }
+  };
+  enum class FocusWant : uint8_t { Keep, FirstBook, LastBook };
+  std::vector<FocusSpot> spots;  // as drawn, top to bottom
+  FocusSpot focus;               // where the frame is
+  FocusSpot focusUnder;          // where it was before a menu opened
+  freeink::ui::Rect framed{};    // the frame on screen now
+  FocusWant focusWant = FocusWant::Keep;
+  int tabsY = -1, tabsHeight = 0;
+  int focusLayer = 0;
+  int overlayLayer() const;
+  void addSpot(freeink::ui::Rect r, int action, int value, bool hold, int book = -1);
+  void settleFocus();
+  void flipFrame(freeink::ui::Rect r) const;
+  Result pollButtons(const MappedInputManager& input, bool& press, bool& hold);
   // Taps go through addHit, which ignores the screen under an open overlay.
   void addHit(UiScreen& screen, freeink::ui::Rect r, int action, int value,
               uint16_t mask = freeink::ui::InputDefault);
@@ -293,6 +316,15 @@ class BookshelfHomeUi final : public UiAppHost {
 
  public:
   bool hasOverlay() const { return overlayOpen(); }
+
+  // Readers without a touchscreen: the buttons move a frame between the same
+  // places a finger would tap. Left/Right go along a row, Up/Down between rows,
+  // Confirm taps and holding Confirm is a long press.
+  static bool usesFocus();
+  // Whether Back closes or leaves something here, rather than opening the book.
+  bool backCloses() const { return overlayOpen() || selecting || previewing || view == View::Collection; }
+  // Moves the frame on the screen as it stands, without drawing it all again.
+  void moveFocusFrame();
 
  private:
   // Reading calendar (from the menu): one month of the reading log.

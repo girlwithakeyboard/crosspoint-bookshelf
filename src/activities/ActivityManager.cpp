@@ -61,7 +61,8 @@ void ActivityManager::begin() {
   // canary on an 8KB stack. Vector-font boards all have PSRAM-class RAM.
   constexpr uint32_t renderTaskStackBytes = 16384;
 #else
-  constexpr uint32_t renderTaskStackBytes = 8192;
+  // The bookshelf home draws several layers deep, so a little over the usual 8 KB.
+  constexpr uint32_t renderTaskStackBytes = 11264;
 #endif
   xTaskCreatePinnedToCore(&renderTaskTrampoline, "ActivityManagerRender",
                           renderTaskStackBytes,  // Stack size

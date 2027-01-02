@@ -365,6 +365,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t pageClock = 1;
   // Bookshelf home screen clock: 0 off, 1 top of screen, 2 next to battery, 3 in the card.
   uint8_t homeClock = 1;
+  // The labels above the front buttons, on readers without a touchscreen.
+  enum BUTTON_LABELS { LABELS_BOOKS = 0, LABELS_ORIGINAL = 1, LABELS_NONE = 2 };
+  uint8_t buttonLabels = LABELS_BOOKS;
   // Ruled lines under the text: 0 off, 1 dotted, 2 solid.
   uint8_t ruledLines = 0;
   // Bookshelf home text: font 0 Garamond, 1 sans; size 0 small, 1 standard, 2 large.

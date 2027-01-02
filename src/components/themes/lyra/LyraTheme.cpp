@@ -1,3 +1,4 @@
+#include "CrossPointSettings.h"
 #include "LyraTheme.h"
 
 #include <GfxRenderer.h>
@@ -106,6 +107,58 @@ void LyraTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char
   renderer.drawLine(rect.x, rect.y + rect.height - 1, rect.x + rect.width - 1, rect.y + rect.height - 1, true);
 }
 
+namespace {
+// A button label as a book lying on its side, like the spines on the shelves:
+// page edges at the left end, then the binding with the label as its title.
+// A button with nothing to do is a thin book without one.
+void drawBookHint(const GfxRenderer& renderer, const int i, const char* label, const int buttonX, const int buttonW,
+                  const bool mask) {
+  const int x = buttonX - 3, w = buttonW + 6;
+  const bool named = label[0] != '\0';
+  const int h = named ? 35 : 11;
+  const int y = renderer.getScreenHeight() - h - 1;
+  if (mask) {
+    renderer.fillRect(x, y, w, h, true);
+    return;
+  }
+  const int pages = 10;
+  renderer.fillRect(x, y, w, h, false);
+  const int bx = x + pages, bw = w - pages;
+  switch (i) {
+    case 0:
+      renderer.fillRect(bx, y, bw, h, true);
+      break;
+    case 1:
+      renderer.fillRectDither(bx, y, bw, h, Color::LightGray);
+      break;
+    case 2:
+      renderer.fillRectDither(bx, y, bw, h, Color::DarkGray);
+      break;
+    default:
+      renderer.fillRect(bx, y, bw, h, true);
+      // Gilt rules near the foot.
+      renderer.fillRect(x + w - 4, y + 3, 1, h - 6, false);
+      break;
+  }
+  for (int py = y + 3; py < y + h - 2; py += 3) renderer.drawLine(x + 3, py, x + pages - 2, py, true);
+  renderer.fillRect(x + pages - 1, y, 2, h, true);
+  renderer.drawRect(x, y, w, h, true);
+  if (!named) return;
+  const int textW = renderer.getTextWidth(SMALL_FONT_ID, label);
+  int lx = x + pages + 3, lw = w - pages - (i == 3 ? 9 : 6), inset = 4;
+  if (textW > lw - 4) {
+    // A long label takes the whole cover, so it has room for two lines.
+    lx = x + pages;
+    lw = w - pages;
+    inset = 0;
+  }
+  renderer.fillRect(lx, y + inset, lw, h - inset * 2, false);
+  renderer.drawRect(lx, y + inset, lw, h - inset * 2, true);
+  // drawHintLabel keeps 4px clear at each side; 2 is plenty inside the panel.
+  LyraTheme::drawHintLabel(renderer, SMALL_FONT_ID, label, lx - 2, lw + 4, y + inset, h - inset * 2);
+}
+}  // namespace
+
 void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                 const char* btn4) const {
   if (buttonHintsHidden()) {
@@ -128,8 +181,14 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
   const char* labels[] = {btn1, btn2, btn3, btn4};
   const bool grayscale = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
 
+  const bool asBooks = SETTINGS.buttonLabels == CrossPointSettings::LABELS_BOOKS &&
+                       SETTINGS.uiTheme == CrossPointSettings::BOOKSHELF;
   for (int i = 0; i < 4; i++) {
     const int x = buttonPositions[i];
+    if (asBooks) {
+      drawBookHint(renderer, i, labels[i] ? labels[i] : "", x, buttonWidth, grayscale);
+      continue;
+    }
     if (labels[i] != nullptr && labels[i][0] != '\0') {
       // Draw the filled background and border for a FULL-sized button
       renderer.fillRoundedRect(x, pageHeight - buttonY, buttonWidth, buttonHeight, cornerRadius,

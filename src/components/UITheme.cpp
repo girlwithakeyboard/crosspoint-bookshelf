@@ -1,5 +1,6 @@
 #include "UITheme.h"
 
+#include <HalClock.h>
 #include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
@@ -38,12 +39,21 @@ bool UITheme::hasCoverGridHome() {
   return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid();
 }
 
-bool UITheme::isBookshelfHome() { return SETTINGS.uiTheme == CrossPointSettings::BOOKSHELF && supportsCoverGrid(); }
+bool UITheme::supportsBookshelf() {
+#if FREEINK_DEVICE_X3 || FREEINK_DEVICE_X4
+  return true;
+#else
+  return supportsCoverGrid();
+#endif
+}
+
+bool UITheme::isBookshelfHome() { return SETTINGS.uiTheme == CrossPointSettings::BOOKSHELF && supportsBookshelf(); }
 
 void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  if ((type == CrossPointSettings::COVER_GRID || type == CrossPointSettings::BOOKSHELF) && !supportsCoverGrid())
+  if ((type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) ||
+      (type == CrossPointSettings::BOOKSHELF && !supportsBookshelf()))
     type = CrossPointSettings::LYRA;
 
   switch (type) {
@@ -79,6 +89,8 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
   }
   metricsValid = false;
 }
+
+bool UITheme::withoutClock() { return smallBookshelf() && !halClock.isAvailable(); }
 
 const ThemeMetrics& UITheme::getMetrics() const {
   // hasTouch() (inside buttonHintsHidden()) can flip once touch init completes after
